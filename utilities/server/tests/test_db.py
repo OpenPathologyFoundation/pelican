@@ -150,29 +150,127 @@ class TestResolveSlidePathStrategy:
         assert result is row
         assert mock_get.call_args_list[1].args[0] == 'S26-0004_A3_S1'
 
-    @patch.object(db, '_fetchone')
+    @patch.object(db, '_fetchall')
     @patch.object(db, 'get_slide_by_id')
-    def test_relative_path_suffix_fallback(self, mock_get, mock_fetch):
-        """Strategy 3: LIKE match on relative_path suffix."""
-        row = _make_slide_row()
+    def test_relative_path_fallback(self, mock_get, mock_fetch):
+        """Strategy 3: the stored relative_path ends with the whole name, compared as text."""
         mock_get.return_value = None  # strategies 1 & 2 miss
-        mock_fetch.return_value = row  # strategy 3 hits
+        mock_fetch.return_value = [{**_make_slide_row(), 'slide_key': 1}]
 
-        result = db.resolve_slide_path('S26-0001/S26-0001_A1_S1.svs')
-        assert result is row
-        # _fetchone called with LIKE query
-        call_args = mock_fetch.call_args
-        assert 'LIKE' in call_args.args[0]
+        name = 'S26-0001/S26-0001_A1_S1.svs'
+        assert db.resolve_slide_path(name) == _make_slide_row()
+        sql, params = mock_fetch.call_args.args
+        assert 'LIKE' not in sql
+        assert 'right(s.relative_path, %s) = %s' in sql
+        assert params == (len(name), name)
 
-    @patch.object(db, '_fetchone')
+    @patch.object(db, '_fetchall')
     @patch.object(db, 'get_slide_by_id')
     def test_all_strategies_miss(self, mock_get, mock_fetch):
         """All strategies miss → returns None."""
         mock_get.return_value = None
-        mock_fetch.return_value = None
+        mock_fetch.return_value = []
 
-        result = db.resolve_slide_path('totally/unknown.svs')
-        assert result is None
+        assert db.resolve_slide_path('totally/unknown.svs') is None
+
+
+class _SlideTable:
+    """Stands in for the database in strategy 3.
+
+    Returns the rows whose relative_path ends with the parameter, as
+    ``right(relative_path, n) = name`` selects them: plain text, no wildcards.
+    """
+
+    def __init__(self, clinical=(), educational=()):
+        self.clinical = list(clinical)
+        self.educational = list(educational)
+        self.queried = []
+
+    def __call__(self, sql, params):
+        collection = 'educational' if 'wsi_edu' in sql else 'clinical'
+        self.queried.append(collection)
+        n, name = params
+        assert n == len(name)
+        return [r for r in getattr(self, collection) if r['relative_path'][-n:] == name]
+
+
+def _row(case_id, slide_id, relative_path, slide_key=None):
+    return {
+        **_make_slide_row(slide_id=slide_id, relative_path=relative_path),
+        'case_id': case_id,
+        'slide_key': slide_key or slide_id,
+    }
+
+
+# Invented cases: two with a slide A1_S1 each, in both collections.
+_CLINICAL = [
+    _row('S26-0001', 'S26-0001_A1_S1', '2026/S26-0001/S26-0001_A1_S1.svs'),
+    _row('S26-0005', 'S26-0005_A1_S1', '2026/S26-0005/S26-0005_A1_S1.svs'),
+]
+_EDUCATIONAL = [
+    _row('EDU26-0001', 'EDU26-0001_A1_S1', 'EDU26-0001/EDU26-0001_A1_S1.svs'),
+    _row('EDU26-0002', 'EDU26-0002_A1_S1', 'EDU26-0002/EDU26-0002_A1_S1.svs'),
+]
+
+
+class TestResolveSlidePathByRelativePath:
+    """Strategy 3 matches whole path segments, as plain text, and one slide only."""
+
+    def _resolve(self, name, table):
+        # Strategies 1 and 2 miss, so every name reaches strategy 3.
+        with (
+            patch.object(db, 'get_slide_by_id', return_value=None),
+            patch.object(db, '_fetchall', table),
+        ):
+            return db.resolve_slide_path(name)
+
+    @pytest.mark.parametrize(('name', 'case_id'), [
+        ('S26-0005/S26-0005_A1_S1.svs', 'S26-0005'),
+        ('2026/S26-0001/S26-0001_A1_S1.svs', 'S26-0001'),
+        ('EDU26-0002/EDU26-0002_A1_S1.svs', 'EDU26-0002'),
+    ])
+    def test_full_name_finds_its_own_case(self, name, case_id):
+        result = self._resolve(name, _SlideTable(_CLINICAL, _EDUCATIONAL))
+        assert result['case_id'] == case_id
+        assert 'slide_key' not in result
+
+    @pytest.mark.parametrize('name', [
+        'A1_S1.svs',
+        '_1_S1.svs',
+        '%A1_S1.svs',
+        'S26-000_/S26-000__A1_S1.svs',
+        'EDU26-000_/EDU26-000__A1_S1.svs',
+        '/S26-0005/S26-0005_A1_S1.svs',
+        's26-0005/s26-0005_a1_s1.svs',
+    ])
+    def test_partial_or_misspelled_name_finds_nothing(self, name):
+        table = _SlideTable(_CLINICAL, _EDUCATIONAL)
+        assert self._resolve(name, table) is None
+        assert table.queried == ['clinical', 'educational']
+
+    def test_name_fitting_two_clinical_slides_finds_neither(self, caplog):
+        # One file name filed under two different slides.
+        table = _SlideTable([
+            _row('S26-0007', 'S26-0007_A1_S1', 'scanner1/S26-0007_A1_S1.svs'),
+            _row('S26-0008', 'S26-0008_A1_S1', 'scanner2/S26-0007_A1_S1.svs'),
+        ], _EDUCATIONAL)
+        with caplog.at_level('WARNING', logger=db.logger.name):
+            assert self._resolve('S26-0007_A1_S1.svs', table) is None
+        assert 'fits 2 slides' in caplog.text
+        # Ambiguous among clinical slides: the teaching set is not asked instead.
+        assert table.queried == ['clinical']
+
+    def test_name_fitting_two_teaching_slides_finds_neither(self):
+        table = _SlideTable(educational=[
+            _row('EDU26-0003', 'EDU26-0003_A1_S1', 'set-a/EDU26-0003_A1_S1.svs'),
+            _row('EDU26-0004', 'EDU26-0004_A1_S1', 'set-b/EDU26-0003_A1_S1.svs'),
+        ])
+        assert self._resolve('EDU26-0003_A1_S1.svs', table) is None
+
+    def test_empty_name_finds_nothing(self):
+        table = _SlideTable(_CLINICAL, _EDUCATIONAL)
+        assert self._resolve('', table) is None
+        assert table.queried == []
 
 
 # ---------------------------------------------------------------------------

@@ -210,10 +210,10 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
         if result:
             return result
 
-    # 3. Try matching by relative_path suffix (clinical first, then edu)
+    # 3. Try matching by relative_path (clinical first, then edu)
     #    image_id "S26-0001/S26-0001_A1_S1.svs" matches
     #    relative_path "2026/S26-0001/S26-0001_A1_S1.svs"
-    result = _fetchone(
+    clinical = _slide_by_path(
         """
         SELECT s.slide_id,
                s.relative_path,
@@ -226,20 +226,20 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
                s.mpp_x,
                s.mpp_y,
                c.case_id,
-               'clinical' AS collection
+               'clinical' AS collection,
+               s.id AS slide_key
           FROM wsi.slides s
           JOIN wsi.blocks b ON b.id = s.block_id
           JOIN wsi.parts  p ON p.id = b.part_id
           JOIN wsi.cases  c ON c.id = p.case_id
-         WHERE s.relative_path LIKE '%%' || %s
-         LIMIT 1
+         WHERE right(s.relative_path, %s) = %s
         """,
-        (image_id,),
+        image_id,
     )
-    if result:
-        return result
+    if clinical is not None:
+        return clinical or None
 
-    return _fetchone(
+    educational = _slide_by_path(
         """
         SELECT s.slide_id,
                s.relative_path,
@@ -252,16 +252,52 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
                s.mpp_x,
                s.mpp_y,
                c.case_id,
-               'educational' AS collection
+               'educational' AS collection,
+               s.id AS slide_key
           FROM wsi_edu.slides s
           JOIN wsi_edu.blocks b ON b.id = s.block_id
           JOIN wsi_edu.parts  p ON p.id = b.part_id
           JOIN wsi_edu.cases  c ON c.id = p.case_id
-         WHERE s.relative_path LIKE '%%' || %s
-         LIMIT 1
+         WHERE right(s.relative_path, %s) = %s
         """,
-        (image_id,),
+        image_id,
     )
+    return educational or None
+
+
+def _slide_by_path(sql: str, image_id: str) -> dict[str, Any] | None:
+    """The one slide whose stored path is ``image_id``, or ends with ``/`` and ``image_id``.
+
+    Returns the row, None when the name fits no slide, and ``{}`` when it fits
+    more than one, so the clinical lookup can stop there instead of going on to
+    the teaching set. ``sql`` takes two parameters, for
+    ``right(<relative_path>, %s) = %s``, and selects the slide's row id as
+    ``slide_key``, which is left out of the row returned.
+
+    The name is compared as plain text and only as whole path segments:
+    ``A1_S1.svs`` does not find ``2026/S26-0001/S26-0001_A1_S1.svs``, and ``_``
+    or ``%`` in it are ordinary characters. A name that fits two slides finds
+    neither: picking one could show another case's slide.
+    """
+    if not image_id:
+        return None
+    rows = [
+        row
+        for row in _fetchall(sql, (len(image_id), image_id))
+        if row['relative_path'] == image_id or row['relative_path'].endswith('/' + image_id)
+    ]
+    slides = {r['slide_key']: f"{r['case_id']} {r['slide_id']}" for r in rows}
+    if len(slides) > 1:
+        logger.warning(
+            'resolve_slide_path: %s fits %d slides (%s); returning none of them',
+            image_id,
+            len(slides),
+            ', '.join(slides.values()),
+        )
+        return {}
+    if not rows:
+        return None
+    return {k: v for k, v in rows[0].items() if k != 'slide_key'}
 
 
 def list_cases(
