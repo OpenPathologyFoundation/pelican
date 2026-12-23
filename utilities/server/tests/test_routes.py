@@ -25,7 +25,9 @@ class TestCORS:
         response = client.options(
             '/health',
             headers={
-                'Origin': 'http://localhost:3000',
+                # In the default cors_origins allowlist: current Starlette answers
+                # 400 to a preflight from any other origin.
+                'Origin': 'http://localhost:5173',
                 'Access-Control-Request-Method': 'GET',
             },
         )
@@ -55,6 +57,55 @@ class TestMetadataRoutes:
 
         # Restore
         mock_sm.get_source.side_effect = None
+
+
+class TestFilesThatAreNotImages:
+    """The extension check raises ValueError; these URLs answer 404, never 500."""
+
+    def test_internal_metadata(self, app, client):
+        from large_image_server.source_manager import get_source_manager
+
+        mock_sm = app.dependency_overrides[get_source_manager]()
+        mock_sm.get_source.side_effect = ValueError("File extension not allowed: ['.txt']")
+        try:
+            response = client.get('/metadata/dir/notes.txt/internal')
+        finally:
+            mock_sm.get_source.side_effect = None
+        assert response.status_code == 404
+
+    def test_label(self, app, client):
+        from large_image_server.source_manager import get_source_manager
+
+        refused = ValueError("File extension not allowed: ['.txt']")
+        missing = FileNotFoundError('Image not found')
+
+        def get_source(image_id):
+            raise refused if image_id == 'dir/notes.txt' else missing
+
+        mock_sm = app.dependency_overrides[get_source_manager]()
+        mock_sm.get_source.side_effect = get_source
+        try:
+            response = client.get('/associated/dir/notes.txt/label')
+        finally:
+            mock_sm.get_source.side_effect = None
+        assert response.status_code == 404
+        assert mock_sm.get_source.call_args.args == ('dir/notes.txt/label',)
+
+
+class TestCacheHeaders:
+    """Images may be of patients, so no shared cache may store them."""
+
+    @pytest.mark.parametrize('url', [
+        '/tiles/test-slide.svs/0/0/0.jpeg',
+        '/deepzoom/test-slide.svs.dzi',
+        '/thumbnail/test-slide.svs',
+        '/region/test-slide.svs?left=0&top=0&width=256&height=256',
+        '/associated/test-slide.svs/label',
+    ])
+    def test_images_are_private(self, client, url):
+        response = client.get(url)
+        assert response.status_code == 200, response.text
+        assert response.headers['cache-control'].startswith('private')
 
 
 class TestDeepZoomRoutes:
@@ -96,6 +147,17 @@ class TestRegionRoutes:
     def test_get_thumbnail(self, client):
         response = client.get('/thumbnail/test-slide.svs?width=256&height=256')
         assert response.status_code == 200
+
+    def test_region_over_limit_is_refused_before_decoding(self, client, mock_source):
+        mock_source.tileIterator.return_value.info = {'output': {'width': 50000, 'height': 40000}}
+        response = client.get('/region/test-slide.svs?left=0&top=0&width=50000&height=40000')
+        assert response.status_code == 400
+        assert '50000 x 40000' in response.json()['detail']
+        mock_source.getRegion.assert_not_called()
+
+    def test_slide_thumbnail_size_is_bounded(self, client):
+        response = client.get('/slides/S1/thumbnail?width=5000&height=5000')
+        assert response.status_code == 422
 
 
 class TestCacheEndpoints:

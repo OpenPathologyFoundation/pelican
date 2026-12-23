@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
 from .. import db
+from ..limits import MAX_OUTPUT_DIM
 from ..source_manager import SourceManager, get_source_manager
 
 router = APIRouter()
@@ -256,7 +257,7 @@ async def get_slide_label(
             return Response(
                 content=image_data,
                 media_type=mime_type or 'image/jpeg',
-                headers={'Cache-Control': 'public, max-age=86400'},
+                headers={'Cache-Control': 'private, max-age=86400'},
             )
     except Exception:
         pass  # Fall through to generated label
@@ -267,7 +268,7 @@ async def get_slide_label(
         content=label_data,
         media_type='image/png',
         headers={
-            'Cache-Control': 'public, max-age=86400',
+            'Cache-Control': 'private, max-age=86400',
             'X-Generated': 'true',  # Indicate this is a generated label
         },
     )
@@ -312,7 +313,7 @@ async def get_slide_macro(
             return Response(
                 content=image_data,
                 media_type=mime_type or 'image/jpeg',
-                headers={'Cache-Control': 'public, max-age=86400'},
+                headers={'Cache-Control': 'private, max-age=86400'},
             )
     except Exception:
         pass
@@ -337,8 +338,8 @@ async def get_slide_macro(
 )
 async def get_slide_thumbnail(
     slide_id: str,
-    width: int = 256,
-    height: int = 256,
+    width: int = Query(default=256, description='Maximum width', ge=1, le=MAX_OUTPUT_DIM),
+    height: int = Query(default=256, description='Maximum height', ge=1, le=MAX_OUTPUT_DIM),
     source_manager: SourceManager = Depends(get_source_manager),
 ) -> Response:
     """Get a thumbnail image for a slide.
@@ -369,7 +370,7 @@ async def get_slide_thumbnail(
             return Response(
                 content=image_data,
                 media_type=mime_type or 'image/jpeg',
-                headers={'Cache-Control': 'public, max-age=86400'},
+                headers={'Cache-Control': 'private, max-age=86400'},
             )
 
         # Generate from pyramid
@@ -382,7 +383,7 @@ async def get_slide_thumbnail(
             content=image_data,
             media_type=mime_type or 'image/jpeg',
             headers={
-                'Cache-Control': 'public, max-age=86400',
+                'Cache-Control': 'private, max-age=86400',
                 'X-Generated': 'true',
             },
         )

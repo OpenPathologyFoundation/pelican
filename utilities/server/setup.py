@@ -74,6 +74,9 @@ setup(
             'pytest>=7.0',
             'pytest-asyncio>=0.23',
             'httpx>=0.26',
+            'PyJWT>=2.8',
+            # tests/test_real_slide.py writes its synthetic slide with tifffile.
+            'tifffile',
         ],
     },
     packages=find_packages(),

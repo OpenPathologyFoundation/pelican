@@ -31,8 +31,8 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: |
-          pip install -e .
-          pip install -e "utilities/server[test]"
+          # tests/test_real_slide.py opens its synthetic slide with this source.
+          pip install -e . -e sources/openslide -e "utilities/server[test]"
       - name: Run tests
         working-directory: utilities/server
         run: pytest tests/

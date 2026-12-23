@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from large_image.exceptions import TileSourceError
 
+from ..limits import MAX_OUTPUT_DIM, check_region_size
 from ..models import ErrorResponse
 from ..source_manager import SourceManager, get_source_manager
 
@@ -44,8 +45,8 @@ def parse_style(style: str | None) -> dict | None:
 )
 async def get_thumbnail(
     image_id: str,
-    width: Annotated[int, Query(description='Maximum width', ge=1, le=4096)] = 256,
-    height: Annotated[int, Query(description='Maximum height', ge=1, le=4096)] = 256,
+    width: Annotated[int, Query(description='Maximum width', ge=1, le=MAX_OUTPUT_DIM)] = 256,
+    height: Annotated[int, Query(description='Maximum height', ge=1, le=MAX_OUTPUT_DIM)] = 256,
     encoding: Annotated[str, Query(description='Output format')] = 'JPEG',
     frame: Annotated[int, Query(description='Frame index')] = 0,
     style: Annotated[str | None, Query(description='JSON style')] = None,
@@ -94,7 +95,7 @@ async def get_thumbnail(
             content=image_data,
             media_type=actual_mime or mime_type,
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 
@@ -128,11 +129,11 @@ async def get_region(
     ] = 'base_pixels',
     max_width: Annotated[
         int | None,
-        Query(description='Maximum output width', alias='maxWidth'),
+        Query(description='Maximum output width', alias='maxWidth', ge=1),
     ] = None,
     max_height: Annotated[
         int | None,
-        Query(description='Maximum output height', alias='maxHeight'),
+        Query(description='Maximum output height', alias='maxHeight', ge=1),
     ] = None,
     encoding: Annotated[str, Query(description='Output format')] = 'JPEG',
     frame: Annotated[int, Query(description='Frame index')] = 0,
@@ -144,6 +145,10 @@ async def get_region(
     The region can be specified using either (left, top, right, bottom) or
     (left, top, width, height). Coordinates can be in various units including
     pixels, millimeters, or fractions of the image size.
+
+    Without maxWidth or maxHeight the region is returned at full resolution.
+    A request whose output would be larger than MAX_OUTPUT_DIM pixels on
+    either side is refused with 400 before any pixels are read.
 
     Args:
         image_id: Image identifier.
@@ -202,25 +207,27 @@ async def get_region(
         if height is not None:
             region['height'] = height
 
-        # Build output specification
+        # Build output specification. Pass `output` only when a size was
+        # given: large_image reads kwargs.get('output', {}).get('maxWidth'),
+        # which fails when the key is present with value None.
+        region_kwargs = {'region': region, 'frame': frame}
         output = {}
         if max_width is not None:
             output['maxWidth'] = max_width
         if max_height is not None:
             output['maxHeight'] = max_height
+        if output:
+            region_kwargs['output'] = output
 
-        image_data, actual_mime = source.getRegion(
-            region=region,
-            output=output if output else None,
-            encoding=encoding_upper,
-            frame=frame,
-        )
+        check_region_size(source, **region_kwargs)
+
+        image_data, actual_mime = source.getRegion(encoding=encoding_upper, **region_kwargs)
 
         return Response(
             content=image_data,
             media_type=actual_mime or mime_type,
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 
@@ -262,14 +269,18 @@ async def get_pixel(
     try:
         source = source_manager.get_source(image_id)
 
-        # Get a 1x1 region at the specified location
+        # One pixel at (x, y). The location is in the caller's units and the size in
+        # base pixels, as large_image's own getPixel does. With the size in the
+        # caller's units too, a 1 x 1 region in fraction units is the whole slide.
         region = {
             'left': x,
             'top': y,
             'width': 1,
             'height': 1,
             'units': units,
+            'unitsWH': 'base_pixels',
         }
+        check_region_size(source, region=region, frame=frame)
 
         import large_image
 

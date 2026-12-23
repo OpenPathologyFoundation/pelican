@@ -66,6 +66,9 @@ def mock_source():
     )
     source.getAssociatedImagesList.return_value = ['label', 'macro', 'thumbnail']
     source.getAssociatedImage.return_value = (b'\xff\xd8\xff' + b'\x00' * 50, 'image/jpeg')
+    # The region routes ask the tile iterator for the output size before decoding
+    # (limits.output_size). A test sets a larger one to exercise the refusal.
+    source.tileIterator.return_value.info = {'output': {'width': 256, 'height': 256}}
     return source
 
 

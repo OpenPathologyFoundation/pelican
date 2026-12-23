@@ -73,7 +73,7 @@ async def get_dzi_descriptor(
             content=dzi_xml,
             media_type='application/xml',
             headers={
-                'Cache-Control': 'public, max-age=86400',
+                'Cache-Control': 'private, max-age=86400',
             },
         )
 
@@ -176,7 +176,7 @@ async def get_dzi_tile(
             content=tile_data,
             media_type=mime_type,
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 
