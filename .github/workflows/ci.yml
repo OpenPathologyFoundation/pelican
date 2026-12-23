@@ -35,4 +35,6 @@ jobs:
           pip install -e . -e sources/openslide -e "utilities/server[test]"
       - name: Run tests
         working-directory: utilities/server
-        run: pytest tests/
+        # The repository's tox.ini passes --cov options, whose plugin is not in the
+        # [test] extra; without the override pytest exits before running a test.
+        run: pytest tests/ --override-ini addopts=
