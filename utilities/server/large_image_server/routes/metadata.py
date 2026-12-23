@@ -48,8 +48,7 @@ async def get_internal_metadata(
         source = source_manager.get_source(image_id)
         return source.getInternalMetadata() or {}
 
-    except (FileNotFoundError, ValueError) as e:
-        # ValueError: a file the server does not open as an image (the extension check).
+    except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except TileSourceError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -160,7 +159,7 @@ async def get_associated_image(
 
     try:
         source = source_manager.get_source(image_id)
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError:
         # This route also receives list requests for an image id that contains a
         # slash: /associated/dir/slide.svs arrives as image 'dir' with name
         # 'slide.svs'. When the part before the last slash is not an image (not
@@ -174,6 +173,13 @@ async def get_associated_image(
         # Check if the associated image exists
         available = source.getAssociatedImagesList() or []
         if name not in available:
+            # The part before the last slash can be an image's name and a folder's
+            # too, so this can still be a list request for an image in that folder.
+            try:
+                whole = source_manager.get_source(f'{image_id}/{name}')
+                return whole.getAssociatedImagesList() or []
+            except (FileNotFoundError, TileSourceError):
+                pass
             raise HTTPException(
                 status_code=404,
                 detail=f'Associated image "{name}" not found. Available: {available}',

@@ -114,6 +114,26 @@ REQUESTS = {
     ),
     'region_upscaled_over_limit': f'{REGION}&left=0&top=0&width=256&height=256&maxWidth=5000',
     'thumbnail_over_limit': f'/thumbnail/{SLIDE_ID}?width=5000&height=5000',
+    'region_too_tall': f'{REGION}&left=0&top=0&width=16&height={MAX_OUTPUT_DIM + 1}',
+    'thumbnail_too_tall': f'/thumbnail/{SLIDE_ID}?width=256&height={MAX_OUTPUT_DIM + 1}',
+    # Requests that used to answer 500, or 200 with an empty image.
+    'bad_zero_width': f'{REGION}&left=0&top=0&width=0&height=16',
+    'bad_negative': f'{REGION}&left=0&top=0&width=-5&height=16&maxWidth=64',
+    'bad_reversed': f'{REGION}&left=90&top=0&right=10&height=16',
+    'bad_outside': f'{REGION}&left=99999&top=0&width=16&height=16',
+    'bad_units': f'/region/{SLIDE_ID}?left=0&top=0&width=16&height=16&units=bogus',
+    'bad_projection': f'/region/{SLIDE_ID}?left=0&top=0&width=16&height=16&units=projection',
+    'bad_encoding': f'{REGION}&left=0&top=0&width=16&height=16&encoding=BOGUS',
+    'bad_encoding_tiled': f'{REGION}&left=0&top=0&width=16&height=16&encoding=TILED',
+    'bad_thumbnail_encoding': f'/thumbnail/{SLIDE_ID}?encoding=PDF',
+    'bad_pixel_units': f'/pixel/{SLIDE_ID}?x=1&y=1&units=bogus',
+    'nan_region': f'{REGION}&left=nan&top=0&width=16&height=16',
+    'nan_pixel': f'/pixel/{SLIDE_ID}?x=nan&y=1',
+    'pixel_half': f'/pixel/{SLIDE_ID}?x=1023.5&y=1024.5',
+    'pixel_near_edge': f'/pixel/{SLIDE_ID}?x=0.99999&y=0.99999&units=fraction',
+    'pixel_mm': f'/pixel/{SLIDE_ID}?x=0.3&y=0.3&units=mm',
+    'pixel_outside': f'/pixel/{SLIDE_ID}?x={WIDTH}&y=0',
+    'histogram': f'/histogram/{SLIDE_ID}?bins=8',
     # A 1 x 1 region in fraction units was the whole slide; /pixel now reads one base pixel.
     'pixel_fraction_units': f'/pixel/{SLIDE_ID}?x=0.5&y=0.5&units=fraction',
 }
@@ -241,9 +261,10 @@ class TestRoutesNoLongerHidden:
 
 
 class TestOutputLimit:
-    """No request may make the server return an image over MAX_OUTPUT_DIM on either side.
+    """A region or thumbnail computed from the slide is at most MAX_OUTPUT_DIM on either side.
 
     The limit bounds the image returned, not the area of the slide read to compute it.
+    Images embedded in the file are returned at the size they were stored.
     """
 
     def test_region_at_the_limit_is_served(self, responses):
@@ -276,7 +297,43 @@ class TestOutputLimit:
     def test_thumbnail_over_the_limit_is_refused(self, responses):
         assert responses['thumbnail_over_limit']['status'] == 422
 
+    def test_too_tall_is_refused_as_too_wide_is(self, responses):
+        assert responses['region_too_tall']['status'] == 400
+        assert responses['thumbnail_too_tall']['status'] == 422
+
     def test_pixel_in_fraction_units_reads_one_pixel(self, responses):
         r = responses['pixel_fraction_units']
         assert r['status'] == 200, r
         assert r['json']['shape'][:2] == [1, 1], r['json']['shape']
+
+    @pytest.mark.parametrize(('name', 'square'), [
+        ('pixel_half', (1023 // TILE, 1024 // TILE)),
+        ('pixel_near_edge', (WIDTH // TILE - 1, HEIGHT // TILE - 1)),
+        ('pixel_mm', (1200 // TILE, 1200 // TILE)),
+    ])
+    def test_pixel_is_the_one_containing_the_point(self, responses, name, square):
+        r = responses[name]
+        assert r['status'] == 200, r
+        assert r['json']['shape'][:2] == [1, 1]
+        assert tuple(r['json']['value'][:3]) == square_color(*square)
+
+    def test_pixel_outside_the_slide_is_404(self, responses):
+        assert responses['pixel_outside']['status'] == 404
+
+
+@pytest.mark.parametrize('name', [n for n in REQUESTS if n.startswith('bad_')])
+def test_request_the_server_cannot_answer_is_400(responses, name):
+    assert responses[name]['status'] == 400, responses[name]
+
+
+@pytest.mark.parametrize('name', ['nan_region', 'nan_pixel'])
+def test_coordinate_that_is_not_a_number_is_422(responses, name):
+    assert responses[name]['status'] == 422, responses[name]
+
+
+def test_histogram_counts_every_pixel_it_sampled(responses):
+    r = responses['histogram']
+    assert r['status'] == 200, r
+    channel = r['json']['histogram'][0]
+    assert len(channel['hist']) == 8
+    assert sum(channel['hist']) == channel['samples']

@@ -1,10 +1,12 @@
 """Region extraction and thumbnail endpoints."""
 
 import json
-from typing import Annotated
+import math
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
+from large_image.constants import TileInputUnits, TileOutputMimeTypes
 from large_image.exceptions import TileSourceError
 
 from ..limits import MAX_OUTPUT_DIM, check_region_size
@@ -31,6 +33,44 @@ def parse_style(style: str | None) -> dict | None:
         return json.loads(style)
     except json.JSONDecodeError as e:
         raise HTTPException(status_code=400, detail=f'Invalid style JSON: {e}') from e
+
+
+def parse_encoding(encoding: str) -> str:
+    """The large_image name of an output format, or 400 for one it cannot return."""
+    name = encoding.upper()
+    name = {'JPG': 'JPEG', 'TIF': 'TIFF'}.get(name, name)
+    # TILED writes a file and returns its path instead of image data.
+    if name == 'TILED' or name not in TileOutputMimeTypes:
+        raise HTTPException(status_code=400, detail=f'Unknown encoding: {encoding}')
+    return name
+
+
+def base_pixel(source: Any, x: float, y: float, units: str) -> tuple[int, int]:
+    """The column and row of the full-resolution pixel that contains (x, y)."""
+    if units not in TileInputUnits:
+        raise HTTPException(status_code=400, detail=f'Unknown units: {units}')
+    if TileInputUnits[units] == 'fraction':
+        x, y = x * source.sizeX, y * source.sizeY
+    elif TileInputUnits[units] != 'base_pixels':
+        try:
+            point = source.convertRegionScale(
+                {'left': x, 'top': y, 'width': 1, 'height': 1,
+                 'units': units, 'unitsWH': 'base_pixels'},
+                targetUnits='base_pixels',
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f'Cannot use this location: {e}') from e
+        x, y = point['left'], point['top']
+    return math.floor(x), math.floor(y)
+
+
+def to_json(value: Any) -> Any:
+    """Convert the numpy values in a histogram to plain ones, which JSON can carry."""
+    if isinstance(value, dict):
+        return {k: to_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_json(v) for v in value]
+    return value.tolist() if hasattr(value, 'tolist') else value
 
 
 @router.get(
@@ -68,11 +108,7 @@ async def get_thumbnail(
     Returns:
         Thumbnail image data.
     """
-    encoding_upper = encoding.upper()
-    if encoding_upper == 'JPG':
-        encoding_upper = 'JPEG'
-    elif encoding_upper == 'TIF':
-        encoding_upper = 'TIFF'
+    encoding_upper = parse_encoding(encoding)
 
     mime_type = MIME_TYPES.get(encoding.lower(), 'image/jpeg')
 
@@ -117,12 +153,16 @@ async def get_thumbnail(
 )
 async def get_region(
     image_id: str,
-    left: Annotated[float, Query(description='Left coordinate')],
-    top: Annotated[float, Query(description='Top coordinate')],
-    right: Annotated[float | None, Query(description='Right coordinate')] = None,
-    bottom: Annotated[float | None, Query(description='Bottom coordinate')] = None,
-    width: Annotated[float | None, Query(description='Region width')] = None,
-    height: Annotated[float | None, Query(description='Region height')] = None,
+    left: Annotated[float, Query(allow_inf_nan=False, description='Left coordinate')],
+    top: Annotated[float, Query(allow_inf_nan=False, description='Top coordinate')],
+    right: Annotated[
+        float | None, Query(allow_inf_nan=False, description='Right coordinate'),
+    ] = None,
+    bottom: Annotated[
+        float | None, Query(allow_inf_nan=False, description='Bottom coordinate'),
+    ] = None,
+    width: Annotated[float | None, Query(allow_inf_nan=False, description='Region width')] = None,
+    height: Annotated[float | None, Query(allow_inf_nan=False, description='Region height')] = None,
     units: Annotated[
         str,
         Query(description='Coordinate units (base_pixels, pixels, mm, fraction)'),
@@ -180,11 +220,7 @@ async def get_region(
             detail='Either bottom or height must be specified',
         )
 
-    encoding_upper = encoding.upper()
-    if encoding_upper == 'JPG':
-        encoding_upper = 'JPEG'
-    elif encoding_upper == 'TIF':
-        encoding_upper = 'TIFF'
+    encoding_upper = parse_encoding(encoding)
 
     mime_type = MIME_TYPES.get(encoding.lower(), 'image/jpeg')
 
@@ -248,8 +284,8 @@ async def get_region(
 )
 async def get_pixel(
     image_id: str,
-    x: Annotated[float, Query(description='X coordinate')],
-    y: Annotated[float, Query(description='Y coordinate')],
+    x: Annotated[float, Query(allow_inf_nan=False, description='X coordinate')],
+    y: Annotated[float, Query(allow_inf_nan=False, description='Y coordinate')],
     units: Annotated[str, Query(description='Coordinate units')] = 'base_pixels',
     frame: Annotated[int, Query(description='Frame index')] = 0,
     source_manager: SourceManager = Depends(get_source_manager),
@@ -269,18 +305,10 @@ async def get_pixel(
     try:
         source = source_manager.get_source(image_id)
 
-        # One pixel at (x, y). The location is in the caller's units and the size in
-        # base pixels, as large_image's own getPixel does. With the size in the
-        # caller's units too, a 1 x 1 region in fraction units is the whole slide.
-        region = {
-            'left': x,
-            'top': y,
-            'width': 1,
-            'height': 1,
-            'units': units,
-            'unitsWH': 'base_pixels',
-        }
-        check_region_size(source, region=region, frame=frame)
+        left, top = base_pixel(source, x, y, units)
+        if not (0 <= left < source.sizeX and 0 <= top < source.sizeY):
+            raise HTTPException(status_code=404, detail='Pixel out of bounds')
+        region = {'left': left, 'top': top, 'width': 1, 'height': 1, 'units': 'base_pixels'}
 
         import large_image
 
@@ -345,7 +373,7 @@ async def get_histogram(
                 bins=bins,
                 output={'maxWidth': 2048, 'maxHeight': 2048},
             )
-            return hist_data
+            return to_json(hist_data)
         else:
             # Fallback: compute from thumbnail
             import large_image

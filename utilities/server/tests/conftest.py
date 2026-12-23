@@ -19,7 +19,15 @@ _mock_large_image.exceptions.TileSourceError = type(
 _mock_large_image.exceptions.TileSourceXYZRangeError = type(
     'TileSourceXYZRangeError', (Exception,), {},
 )
+# The values the region routes look names up in; test_real_slide.py uses the real ones.
+_mock_large_image.constants.TileInputUnits = {
+    None: 'base_pixels', 'base_pixels': 'base_pixels', 'fraction': 'fraction', 'mm': 'mm',
+}
+_mock_large_image.constants.TileOutputMimeTypes = {
+    'JPEG': 'image/jpeg', 'PNG': 'image/png', 'TIFF': 'image/tiff', 'TILED': 'image/tiff',
+}
 sys.modules['large_image'] = _mock_large_image
+sys.modules['large_image.constants'] = _mock_large_image.constants
 sys.modules['large_image.exceptions'] = _mock_large_image.exceptions
 
 

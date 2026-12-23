@@ -181,6 +181,10 @@ def get_patient_by_uuid(patient_uuid: str) -> dict | None:
     )
 
 
+class AmbiguousSlideNameError(FileNotFoundError):
+    """The name fits more than one slide, so no slide is returned for it."""
+
+
 def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
     """Resolve an image identifier to a slide row.
 
@@ -189,28 +193,17 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
       - Path with filename: "S26-0001/S26-0001_A1_S1.svs"
       - Relative path: "2026/S26-0001/S26-0001_A1_S1.svs"
 
-    Returns the same dict shape as get_slide_by_id, or None.
+    Returns the same dict shape as get_slide_by_id, or None. A clinical slide is
+    preferred to a teaching slide the name also fits. Raises AmbiguousSlideNameError
+    when the name fits two slides of one collection: picking one could show another
+    case's slide.
     """
     # 1. Try exact slide_id match
     result = get_slide_by_id(image_id)
     if result:
         return result
 
-    # 2. Extract filename, strip extensions, try as slide_id
-    #    "S26-0001/S26-0001_A1_S1.svs" → "S26-0001_A1_S1"
-    #    "S26-0004/S26-0004_A3_S1.ome.tiff" → "S26-0004_A3_S1"
-    from pathlib import PurePosixPath
-    filename = PurePosixPath(image_id).name
-    # Strip all suffixes (handles .ome.tiff, .ome.tif, etc.)
-    stem = filename
-    while '.' in stem:
-        stem = stem.rsplit('.', 1)[0]
-    if stem != image_id:
-        result = get_slide_by_id(stem)
-        if result:
-            return result
-
-    # 3. Try matching by relative_path (clinical first, then edu)
+    # 2. Try matching by relative_path (clinical first, then edu)
     #    image_id "S26-0001/S26-0001_A1_S1.svs" matches
     #    relative_path "2026/S26-0001/S26-0001_A1_S1.svs"
     clinical = _slide_by_path(
@@ -232,12 +225,14 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
           JOIN wsi.blocks b ON b.id = s.block_id
           JOIN wsi.parts  p ON p.id = b.part_id
           JOIN wsi.cases  c ON c.id = p.case_id
-         WHERE right(s.relative_path, %s) = %s
+         WHERE s.relative_path = %s OR right(s.relative_path, %s) = %s
+         ORDER BY (s.relative_path = %s) DESC
+         LIMIT 2
         """,
         image_id,
     )
     if clinical is not None:
-        return clinical or None
+        return clinical
 
     educational = _slide_by_path(
         """
@@ -258,46 +253,59 @@ def resolve_slide_path(image_id: str) -> dict[str, Any] | None:
           JOIN wsi_edu.blocks b ON b.id = s.block_id
           JOIN wsi_edu.parts  p ON p.id = b.part_id
           JOIN wsi_edu.cases  c ON c.id = p.case_id
-         WHERE right(s.relative_path, %s) = %s
+         WHERE s.relative_path = %s OR right(s.relative_path, %s) = %s
+         ORDER BY (s.relative_path = %s) DESC
+         LIMIT 2
         """,
         image_id,
     )
-    return educational or None
+    if educational is not None:
+        return educational
+
+    # 3. The viewer asks for "<case>/<file name>", which a stored path need not end
+    #    with ("2026/01/S26-0001_A1_S1.svs"). Try the file name as a slide_id, and
+    #    accept the slide only if its file and its case are the ones named.
+    from pathlib import PurePosixPath
+    requested = PurePosixPath(image_id)
+    slide = get_slide_by_id(requested.name.split('.', 1)[0])
+    if (
+        slide
+        and requested.name in (slide['slide_id'], PurePosixPath(slide['relative_path']).name)
+        and requested.parent.name in ('', slide['case_id'])
+    ):
+        return slide
+    return None
 
 
 def _slide_by_path(sql: str, image_id: str) -> dict[str, Any] | None:
     """The one slide whose stored path is ``image_id``, or ends with ``/`` and ``image_id``.
 
-    Returns the row, None when the name fits no slide, and ``{}`` when it fits
-    more than one, so the clinical lookup can stop there instead of going on to
-    the teaching set. ``sql`` takes two parameters, for
-    ``right(<relative_path>, %s) = %s``, and selects the slide's row id as
-    ``slide_key``, which is left out of the row returned.
+    ``sql`` selects at most two rows, a path equal to ``image_id`` first, and the
+    slide's row id as ``slide_key``, which is left out of the row returned. Its
+    parameters are the name, the length of ``/name``, ``/name`` and the name.
 
     The name is compared as plain text and only as whole path segments:
     ``A1_S1.svs`` does not find ``2026/S26-0001/S26-0001_A1_S1.svs``, and ``_``
-    or ``%`` in it are ordinary characters. A name that fits two slides finds
-    neither: picking one could show another case's slide.
+    or ``%`` in it are ordinary characters. A slide's own full path finds that
+    slide even when another slide's path ends with it. Any other name that fits
+    two slides raises AmbiguousSlideNameError.
     """
     if not image_id:
         return None
-    rows = [
-        row
-        for row in _fetchall(sql, (len(image_id), image_id))
-        if row['relative_path'] == image_id or row['relative_path'].endswith('/' + image_id)
-    ]
-    slides = {r['slide_key']: f"{r['case_id']} {r['slide_id']}" for r in rows}
-    if len(slides) > 1:
-        logger.warning(
-            'resolve_slide_path: %s fits %d slides (%s); returning none of them',
-            image_id,
-            len(slides),
-            ', '.join(slides.values()),
-        )
-        return {}
+    tail = '/' + image_id
+    rows = _fetchall(sql, (image_id, len(tail), tail, image_id))
     if not rows:
         return None
-    return {k: v for k, v in rows[0].items() if k != 'slide_key'}
+    exact = [row for row in rows if row['relative_path'] == image_id]
+    candidates = exact or rows
+    if len({row['slide_key'] for row in candidates}) > 1:
+        logger.warning(
+            'resolve_slide_path: %s fits more than one slide (%s, ...); returning none of them',
+            image_id,
+            ', '.join(f"{row['case_id']} {row['slide_id']}" for row in candidates),
+        )
+        raise AmbiguousSlideNameError(f'More than one slide fits the name: {image_id}')
+    return {k: v for k, v in candidates[0].items() if k != 'slide_key'}
 
 
 def list_cases(

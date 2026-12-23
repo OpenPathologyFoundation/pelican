@@ -5,6 +5,8 @@ fixtures in conftest.py override that dependency with a mock SourceManager, so
 no real large_image or image files are needed.
 """
 
+from unittest.mock import patch
+
 import pytest
 
 
@@ -60,13 +62,13 @@ class TestMetadataRoutes:
 
 
 class TestFilesThatAreNotImages:
-    """The extension check raises ValueError; these URLs answer 404, never 500."""
+    """The extension check raises NotAnImageError; these URLs answer 404, never 500."""
 
     def test_internal_metadata(self, app, client):
-        from large_image_server.source_manager import get_source_manager
+        from large_image_server.source_manager import NotAnImageError, get_source_manager
 
         mock_sm = app.dependency_overrides[get_source_manager]()
-        mock_sm.get_source.side_effect = ValueError("File extension not allowed: ['.txt']")
+        mock_sm.get_source.side_effect = NotAnImageError("File extension not allowed: ['.txt']")
         try:
             response = client.get('/metadata/dir/notes.txt/internal')
         finally:
@@ -74,9 +76,9 @@ class TestFilesThatAreNotImages:
         assert response.status_code == 404
 
     def test_label(self, app, client):
-        from large_image_server.source_manager import get_source_manager
+        from large_image_server.source_manager import NotAnImageError, get_source_manager
 
-        refused = ValueError("File extension not allowed: ['.txt']")
+        refused = NotAnImageError("File extension not allowed: ['.txt']")
         missing = FileNotFoundError('Image not found')
 
         def get_source(image_id):
@@ -106,6 +108,27 @@ class TestCacheHeaders:
         response = client.get(url)
         assert response.status_code == 200, response.text
         assert response.headers['cache-control'].startswith('private')
+
+    @pytest.mark.parametrize('embedded', [True, False])
+    @pytest.mark.parametrize('kind', ['label', 'macro', 'thumbnail'])
+    def test_slide_images_are_private(self, client, mock_source, kind, embedded):
+        from large_image_server import db
+        if not embedded:
+            mock_source.getAssociatedImagesList.return_value = []
+        row = {'slide_id': 'X', 'relative_path': 'x.svs', 'collection': 'clinical'}
+        with patch.object(db, 'get_slide_by_id', return_value=row):
+            response = client.get(f'/slides/X/{kind}')
+        if kind == 'macro' and not embedded:
+            assert response.status_code == 404
+            return
+        assert response.status_code == 200, response.text
+        assert response.headers['cache-control'].startswith('private')
+
+    def test_list_for_an_image_in_a_folder_named_like_an_image(self, client):
+        """'/associated/2026/S26-0010/x.svs' when 'S26-0010' is a slide of its own."""
+        response = client.get('/associated/2026/S26-0010/x.svs')
+        assert response.status_code == 200, response.text
+        assert response.json() == ['label', 'macro', 'thumbnail']
 
 
 class TestDeepZoomRoutes:
