@@ -161,7 +161,9 @@
         dblClickToZoom: true,
         pinchToZoom: true,
       },
-    });
+      // Cast: tileRetryMax/tileRetryDelay are OSD v5 options that
+      // @types/openseadragon (v3-era) doesn't declare yet.
+    } as OpenSeadragon.Options);
 
     // Create tile source factory and sync auth token
     tileSourceFactory = new TileSourceFactory(currentConfig);
@@ -341,7 +343,8 @@
   /** Set rotation */
   export function setRotation(degrees: number, immediately = false): void {
     if (!viewer) return;
-    viewer.viewport.setRotation(degrees, immediately);
+    // @types/openseadragon types Viewport.setRotation as 1-arg; OSD v5 accepts (degrees, immediately).
+    (viewer.viewport.setRotation as (degrees: number, immediately?: boolean) => void)(degrees, immediately);
   }
 
   /** Go to home position */

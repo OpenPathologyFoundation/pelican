@@ -103,7 +103,7 @@ export function createLargeImageTileSource(
       const frameParam = frame > 0 ? `?frame=${frame}` : '';
       return `${config.tileServerUrl}/tiles/${slideId}/${level}/${x}/${y}.png${frameParam}`;
     },
-  } as OpenSeadragon.TileSource;
+  } as unknown as OpenSeadragon.TileSource;
 }
 
 /** Create tile source from DZI XML */
@@ -134,7 +134,7 @@ export function createXYZTileSource(
     getTileUrl(level: number, x: number, y: number): string {
       return `${config.tileServerUrl}/xyz/${slideId}/${level}/${x}/${y}.jpg`;
     },
-  } as OpenSeadragon.TileSource;
+  } as unknown as OpenSeadragon.TileSource;
 }
 
 /** Create IIIF tile source */

@@ -123,11 +123,11 @@ class TestResolveSlidePathStrategy:
     @patch.object(db, '_fetchone')
     @patch.object(db, 'get_slide_by_id')
     def test_filename_stem_extraction(self, mock_get, mock_fetch):
-        """Strategy 2: extract filename stem from path-style ID."""
+        """Strategy 3: extract filename stem from path-style ID."""
         row = _make_slide_row()
         # First call (exact) returns None; stem extraction triggers second call
         mock_get.side_effect = [None, row]
-        mock_fetch.return_value = None  # strategy 3 shouldn't be needed
+        mock_fetch.return_value = None
 
         result = db.resolve_slide_path('S26-0001/S26-0001_A1_S1.svs')
         assert result is row
@@ -138,11 +138,11 @@ class TestResolveSlidePathStrategy:
     @patch.object(db, '_fetchone')
     @patch.object(db, 'get_slide_by_id')
     def test_ome_tiff_stem_extraction(self, mock_get, mock_fetch):
-        """Strategy 2 handles compound extensions like .ome.tiff."""
+        """Strategy 3 handles compound extensions like .ome.tiff."""
         row = _make_slide_row(
             slide_id='S26-0004_A3_S1',
             relative_path='2026/S26-0004/S26-0004_A3_S1.ome.tiff',
-        )
+        ) | {'case_id': 'S26-0004'}
         mock_get.side_effect = [None, row]
         mock_fetch.return_value = None
 
@@ -150,29 +150,167 @@ class TestResolveSlidePathStrategy:
         assert result is row
         assert mock_get.call_args_list[1].args[0] == 'S26-0004_A3_S1'
 
-    @patch.object(db, '_fetchone')
+    @patch.object(db, '_fetchall')
     @patch.object(db, 'get_slide_by_id')
-    def test_relative_path_suffix_fallback(self, mock_get, mock_fetch):
-        """Strategy 3: LIKE match on relative_path suffix."""
-        row = _make_slide_row()
-        mock_get.return_value = None  # strategies 1 & 2 miss
-        mock_fetch.return_value = row  # strategy 3 hits
+    def test_relative_path_fallback(self, mock_get, mock_fetch):
+        """Strategy 2: the stored relative_path ends with the whole name, compared as text."""
+        mock_get.return_value = None
+        mock_fetch.return_value = [{**_make_slide_row(), 'slide_key': 1}]
 
-        result = db.resolve_slide_path('S26-0001/S26-0001_A1_S1.svs')
-        assert result is row
-        # _fetchone called with LIKE query
-        call_args = mock_fetch.call_args
-        assert 'LIKE' in call_args.args[0]
+        name = 'S26-0001/S26-0001_A1_S1.svs'
+        assert db.resolve_slide_path(name) == _make_slide_row()
+        sql, params = mock_fetch.call_args.args
+        assert 'LIKE' not in sql
+        assert 'right(s.relative_path, %s) = %s' in sql
+        assert 'LIMIT 2' in sql
+        assert params == (name, len(name) + 1, '/' + name, name)
 
-    @patch.object(db, '_fetchone')
+    @patch.object(db, '_fetchall')
     @patch.object(db, 'get_slide_by_id')
     def test_all_strategies_miss(self, mock_get, mock_fetch):
         """All strategies miss → returns None."""
         mock_get.return_value = None
-        mock_fetch.return_value = None
+        mock_fetch.return_value = []
 
-        result = db.resolve_slide_path('totally/unknown.svs')
-        assert result is None
+        assert db.resolve_slide_path('totally/unknown.svs') is None
+
+
+class _SlideTable:
+    """Stands in for the database: ``_fetchall`` for paths, ``by_id`` for slide ids.
+
+    Selects as the SQL does, in plain text: the path is the name or ends with
+    ``/name``, an equal path comes first, and at most two rows are returned.
+    """
+
+    def __init__(self, clinical=(), educational=()):
+        self.clinical = list(clinical)
+        self.educational = list(educational)
+        self.queried = []
+
+    def __call__(self, sql, params):
+        collection = 'educational' if 'wsi_edu' in sql else 'clinical'
+        self.queried.append(collection)
+        name, n, tail, again = params
+        assert (n, tail, again) == (len(name) + 1, '/' + name, name)
+        rows = [
+            r for r in getattr(self, collection)
+            if r['relative_path'] == name or r['relative_path'].endswith(tail)
+        ]
+        return sorted(rows, key=lambda r: r['relative_path'] != name)[:2]
+
+    def by_id(self, slide_id):
+        for r in [*self.clinical, *self.educational]:
+            if r['slide_id'] == slide_id:
+                return {k: v for k, v in r.items() if k != 'slide_key'}
+        return None
+
+
+def _row(case_id, slide_id, relative_path, slide_key=None):
+    return {
+        **_make_slide_row(slide_id=slide_id, relative_path=relative_path),
+        'case_id': case_id,
+        'slide_key': slide_key or slide_id,
+    }
+
+
+# Invented cases: two with a slide A1_S1 each, in both collections.
+_CLINICAL = [
+    _row('S26-0001', 'S26-0001_A1_S1', '2026/S26-0001/S26-0001_A1_S1.svs'),
+    _row('S26-0005', 'S26-0005_A1_S1', '2026/S26-0005/S26-0005_A1_S1.svs'),
+]
+_EDUCATIONAL = [
+    _row('EDU26-0001', 'EDU26-0001_A1_S1', 'EDU26-0001/EDU26-0001_A1_S1.svs'),
+    _row('EDU26-0002', 'EDU26-0002_A1_S1', 'EDU26-0002/EDU26-0002_A1_S1.svs'),
+]
+
+
+class TestResolveSlidePathByRelativePath:
+    """A path matches by whole segments, as plain text, and one slide only."""
+
+    def _resolve(self, name, table):
+        with (
+            patch.object(db, 'get_slide_by_id', table.by_id),
+            patch.object(db, '_fetchall', table),
+        ):
+            return db.resolve_slide_path(name)
+
+    @pytest.mark.parametrize(('name', 'case_id'), [
+        ('S26-0005/S26-0005_A1_S1.svs', 'S26-0005'),
+        ('2026/S26-0001/S26-0001_A1_S1.svs', 'S26-0001'),
+        ('EDU26-0002/EDU26-0002_A1_S1.svs', 'EDU26-0002'),
+    ])
+    def test_full_name_finds_its_own_case(self, name, case_id):
+        result = self._resolve(name, _SlideTable(_CLINICAL, _EDUCATIONAL))
+        assert result['case_id'] == case_id
+        assert 'slide_key' not in result
+
+    @pytest.mark.parametrize('name', [
+        'A1_S1.svs',
+        '_1_S1.svs',
+        '%A1_S1.svs',
+        'S26-000_/S26-000__A1_S1.svs',
+        'EDU26-000_/EDU26-000__A1_S1.svs',
+        's26-0005/s26-0005_a1_s1.svs',
+    ])
+    def test_partial_or_misspelled_name_finds_nothing(self, name):
+        table = _SlideTable(_CLINICAL, _EDUCATIONAL)
+        assert self._resolve(name, table) is None
+        assert table.queried == ['clinical', 'educational']
+
+    def test_name_fitting_two_clinical_slides_finds_neither(self, caplog):
+        # One file name filed under two different slides.
+        table = _SlideTable([
+            _row('S26-0007', 'S26-0007_A1_S1', 'scanner1/S26-0007_A1_S1.svs'),
+            _row('S26-0008', 'S26-0008_A1_S1', 'scanner2/S26-0007_A1_S1.svs'),
+        ], _EDUCATIONAL)
+        with caplog.at_level('WARNING', logger=db.logger.name):
+            with pytest.raises(db.AmbiguousSlideNameError):
+                self._resolve('S26-0007_A1_S1.svs', table)
+        assert 'more than one slide' in caplog.text
+        # Ambiguous among clinical slides: the teaching set is not asked instead.
+        assert table.queried == ['clinical']
+
+    def test_name_fitting_two_teaching_slides_finds_neither(self):
+        table = _SlideTable(educational=[
+            _row('EDU26-0003', 'EDU26-0003_A1_S1', 'set-a/EDU26-0003_A1_S1.svs'),
+            _row('EDU26-0004', 'EDU26-0004_A1_S1', 'set-b/EDU26-0003_A1_S1.svs'),
+        ])
+        with pytest.raises(db.AmbiguousSlideNameError):
+            self._resolve('EDU26-0003_A1_S1.svs', table)
+
+    def test_full_path_finds_its_slide_though_its_file_name_is_another_slides_id(self):
+        table = _SlideTable([
+            _row('S26-0007', 'S26-0007_A1_S1', 'scanner1/S26-0007_A1_S1.svs'),
+            _row('S26-0008', 'S26-0008_A1_S1', 'scanner2/S26-0007_A1_S1.svs'),
+        ])
+        assert self._resolve('scanner2/S26-0007_A1_S1.svs', table)['case_id'] == 'S26-0008'
+
+    def test_full_path_finds_its_slide_though_another_path_ends_with_it(self):
+        table = _SlideTable([
+            _row('S26-0004', 'S26-0004_A1_S1', 'archive/S26-0003/scan.svs'),
+            _row('S26-0003', 'S26-0003_A1_S1', 'S26-0003/scan.svs'),
+        ])
+        assert self._resolve('S26-0003/scan.svs', table)['case_id'] == 'S26-0003'
+
+    @pytest.mark.parametrize('name', [
+        'S26-0001/S26-0001_A1_S1.svs',
+        'S26-0001/S26-0001_A1_S1',
+    ])
+    def test_case_and_file_name_find_a_slide_stored_in_another_layout(self, name):
+        table = _SlideTable([_row('S26-0001', 'S26-0001_A1_S1', '2026/01/S26-0001_A1_S1.svs')])
+        assert self._resolve(name, table)['case_id'] == 'S26-0001'
+
+    @pytest.mark.parametrize('name', [
+        'S26-9999/S26-0001_A1_S1.svs',      # the slide of another case
+        'S26-0001/S26-0001_A1_S1.2.svs',    # another file name
+    ])
+    def test_slide_id_in_a_name_for_something_else_finds_nothing(self, name):
+        assert self._resolve(name, _SlideTable(_CLINICAL, _EDUCATIONAL)) is None
+
+    def test_empty_name_finds_nothing(self):
+        table = _SlideTable(_CLINICAL, _EDUCATIONAL)
+        assert self._resolve('', table) is None
+        assert table.queried == []
 
 
 # ---------------------------------------------------------------------------

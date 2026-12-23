@@ -72,7 +72,7 @@ describe('AnnouncementController', () => {
   });
 
   it('should update config', () => {
-    controller.updateConfig({ announcementDuration: 5000 });
+    controller.updateConfig({ baseDuration: 5000 });
     // Config update should not throw
     expect(true).toBe(true);
   });

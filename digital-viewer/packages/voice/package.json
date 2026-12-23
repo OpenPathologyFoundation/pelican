@@ -28,13 +28,13 @@
   },
   "devDependencies": {
     "@sveltejs/package": "^2.3.0",
-    "svelte": "^5.0.0",
+    "svelte": "^5.55.7",
     "svelte-check": "^4.0.0",
     "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "vitest": "^4.1.11"
   },
   "peerDependencies": {
-    "svelte": "^5.0.0"
+    "svelte": "^5.55.7"
   },
   "keywords": [
     "pathology",

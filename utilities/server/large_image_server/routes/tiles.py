@@ -95,7 +95,7 @@ async def get_tile(
             content=tile_data,
             media_type=MIME_TYPES[format_lower],
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 

@@ -118,7 +118,7 @@ export function createTilePrefetcher(
    * Get tile coordinates for a viewport region
    */
   function getTilesInRegion(
-    bounds: OpenSeadragon.Rect,
+    bounds: { x: number; y: number; width: number; height: number },
     level: number,
     tiledImage: OpenSeadragon.TiledImage
   ): { x: number; y: number }[] {
@@ -127,11 +127,14 @@ export function createTilePrefetcher(
 
     if (!source) return tiles;
 
+    // source.width/height exist at runtime; @types/openseadragon omits them.
+    const dims = source as unknown as { width: number; height: number };
+
     // Get tile dimensions at this level
     const levelScale = source.getLevelScale(level);
     const tileSize = source.getTileWidth(level);
-    const numTilesX = Math.ceil((source.width * levelScale) / tileSize);
-    const numTilesY = Math.ceil((source.height * levelScale) / tileSize);
+    const numTilesX = Math.ceil((dims.width * levelScale) / tileSize);
+    const numTilesY = Math.ceil((dims.height * levelScale) / tileSize);
 
     // Convert viewport bounds to tile coordinates
     const tileStartX = Math.max(0, Math.floor(bounds.x * numTilesX));

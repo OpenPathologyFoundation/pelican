@@ -1,5 +1,6 @@
 """Tile source management with caching."""
 
+import os
 import threading
 import time
 from collections import OrderedDict
@@ -10,6 +11,13 @@ import large_image
 from large_image.exceptions import TileSourceError
 
 from .config import get_settings
+
+
+class NotAnImageError(FileNotFoundError, ValueError):
+    """The file exists but its extension is not one the server opens.
+
+    A FileNotFoundError, so every route answers 404: there is no such image.
+    """
 
 
 class SourceManager:
@@ -55,7 +63,8 @@ class SourceManager:
            by slide_id, construct absolute path from clinical_root + relative_path
         2. Direct path under image_dir
         3. Extension matching under image_dir
-        4. Absolute path (security-checked)
+
+        A path outside image_dir, relative or absolute, is never opened.
 
         Args:
             image_id: Image identifier (filename, relative path, or slide_id).
@@ -64,8 +73,8 @@ class SourceManager:
             Absolute path to the image file.
 
         Raises:
-            FileNotFoundError: If the image file doesn't exist.
-            ValueError: If the image extension is not allowed.
+            FileNotFoundError: If the image file doesn't exist, or the name fits
+                more than one slide in the database.
         """
         # Normalize the image ID (handle URL encoding, etc.)
         image_id = image_id.replace('%2F', '/').replace('%5C', '\\')
@@ -85,28 +94,24 @@ class SourceManager:
                 if db_path.exists() and db_path.is_file():
                     return db_path.resolve()
 
-        # 2. Try direct path under image_dir
-        path = self._image_dir / image_id
-        if path.exists() and path.is_file():
-            return path.resolve()
-
-        # 3. Try extension matching
-        for ext in self._allowed_extensions:
-            candidate = self._image_dir / f'{image_id}{ext}'
-            if candidate.exists() and candidate.is_file():
+        # 2. Try direct path under image_dir, 3. then with each extension
+        for ext in ('', *self._allowed_extensions):
+            candidate = self._path_in_image_dir(f'{image_id}{ext}')
+            if candidate is not None and candidate.is_file():
                 return candidate.resolve()
 
-        # 4. Try as absolute path if it exists
-        abs_path = Path(image_id)
-        if abs_path.is_absolute() and abs_path.exists():
-            # Security check: ensure it's within allowed directory
-            try:
-                abs_path.resolve().relative_to(self._image_dir.resolve())
-                return abs_path.resolve()
-            except ValueError:
-                pass
-
         raise FileNotFoundError(f'Image not found: {image_id}')
+
+    def _path_in_image_dir(self, image_id: str) -> Path | None:
+        """The path ``image_id`` names, or None when it lies outside image_dir.
+
+        ``..`` is worked out from the text and the resulting path is the one opened.
+        Links are not followed for the check: a folder linked into image_dir was put
+        there by whoever runs the server, and its slides are served.
+        """
+        path = Path(os.path.normpath(self._image_dir / image_id))
+        roots = (Path(os.path.normpath(self._image_dir)), self._image_dir.resolve())
+        return path if any(path.is_relative_to(root) for root in roots) else None
 
     def _validate_extension(self, path: Path) -> None:
         """Validate that the file has an allowed extension.
@@ -115,11 +120,11 @@ class SourceManager:
             path: Path to the image file.
 
         Raises:
-            ValueError: If the extension is not allowed.
+            NotAnImageError: If the extension is not allowed.
         """
         suffixes = ''.join(path.suffixes).lower()
         if not any(suffixes.endswith(ext.lower()) for ext in self._allowed_extensions):
-            raise ValueError(f'File extension not allowed: {suffixes}')
+            raise NotAnImageError(f'File extension not allowed: {suffixes}')
 
     def get_source(
         self,

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from large_image_server.config import configure_settings
 from large_image_server.source_manager import SourceManager
 
 
@@ -60,6 +61,40 @@ class TestResolveImagePath:
         sm = SourceManager(image_dir=tmp_image_dir)
         resolved = sm._resolve_image_path(abs_path)
         assert resolved == (tmp_image_dir / 'test-slide.svs').resolve()
+
+    @pytest.mark.parametrize('extension', ['', '.svs'])
+    def test_path_outside_dir_is_not_opened(self, tmp_image_dir, extension):
+        outside = tmp_image_dir.parent / 'outside'
+        outside.mkdir()
+        (outside / 'x.svs').write_bytes(b'\x00')
+        sibling = tmp_image_dir.parent / f'{tmp_image_dir.name}-other'
+        sibling.mkdir()
+        (sibling / 'x.svs').write_bytes(b'\x00')
+        sm = SourceManager(image_dir=tmp_image_dir)
+        for name in (
+            '../outside/x', '..%2Foutside%2Fx', 'sub/../../outside/x',
+            f'{outside}/x', f'{sibling}/x', f'{tmp_image_dir}/../outside/x',
+        ):
+            with pytest.raises(FileNotFoundError):
+                sm._resolve_image_path(name + extension)
+
+    def test_folder_linked_into_dir_is_served(self, tmp_image_dir):
+        store = tmp_image_dir.parent / 'store'
+        store.mkdir()
+        (store / 'x.svs').write_bytes(b'\x00')
+        (tmp_image_dir / 'linked').symlink_to(store)
+        sm = SourceManager(image_dir=tmp_image_dir)
+        assert sm._resolve_image_path('linked/x.svs') == (store / 'x.svs').resolve()
+
+    def test_ambiguous_database_name_does_not_fall_back_to_a_file(self, tmp_image_dir):
+        from large_image_server import db
+        configure_settings(image_dir=tmp_image_dir, storage_db_url='postgresql://invented')
+        sm = SourceManager(image_dir=tmp_image_dir)
+        with (
+            patch.object(db, 'resolve_slide_path', side_effect=db.AmbiguousSlideNameError('two')),
+            pytest.raises(FileNotFoundError, match='two'),
+        ):
+            sm._resolve_image_path('test-slide.svs')
 
     def test_nonexistent_absolute_path_rejected(self, tmp_path):
         img_dir = tmp_path / 'images'

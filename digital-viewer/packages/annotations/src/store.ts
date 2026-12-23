@@ -159,7 +159,7 @@ export const annotationCount: Readable<number> = derived(
 /** Actions: Add annotation to active layer */
 export function addAnnotation(annotation: Annotation): void {
   annotationLayers.update((layers) => {
-    let targetLayer = layers.find((l) => l.id === activeLayerId);
+    let targetLayer = layers.find((l) => l.id === get(activeLayerId));
     if (!targetLayer && layers.length > 0) {
       targetLayer = layers[0];
     }

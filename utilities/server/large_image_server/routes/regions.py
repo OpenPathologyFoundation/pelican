@@ -1,12 +1,15 @@
 """Region extraction and thumbnail endpoints."""
 
 import json
-from typing import Annotated
+import math
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
+from large_image.constants import TileInputUnits, TileOutputMimeTypes
 from large_image.exceptions import TileSourceError
 
+from ..limits import MAX_OUTPUT_DIM, check_region_size
 from ..models import ErrorResponse
 from ..source_manager import SourceManager, get_source_manager
 
@@ -32,6 +35,44 @@ def parse_style(style: str | None) -> dict | None:
         raise HTTPException(status_code=400, detail=f'Invalid style JSON: {e}') from e
 
 
+def parse_encoding(encoding: str) -> str:
+    """The large_image name of an output format, or 400 for one it cannot return."""
+    name = encoding.upper()
+    name = {'JPG': 'JPEG', 'TIF': 'TIFF'}.get(name, name)
+    # TILED writes a file and returns its path instead of image data.
+    if name == 'TILED' or name not in TileOutputMimeTypes:
+        raise HTTPException(status_code=400, detail=f'Unknown encoding: {encoding}')
+    return name
+
+
+def base_pixel(source: Any, x: float, y: float, units: str) -> tuple[int, int]:
+    """The column and row of the full-resolution pixel that contains (x, y)."""
+    if units not in TileInputUnits:
+        raise HTTPException(status_code=400, detail=f'Unknown units: {units}')
+    if TileInputUnits[units] == 'fraction':
+        x, y = x * source.sizeX, y * source.sizeY
+    elif TileInputUnits[units] != 'base_pixels':
+        try:
+            point = source.convertRegionScale(
+                {'left': x, 'top': y, 'width': 1, 'height': 1,
+                 'units': units, 'unitsWH': 'base_pixels'},
+                targetUnits='base_pixels',
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f'Cannot use this location: {e}') from e
+        x, y = point['left'], point['top']
+    return math.floor(x), math.floor(y)
+
+
+def to_json(value: Any) -> Any:
+    """Convert the numpy values in a histogram to plain ones, which JSON can carry."""
+    if isinstance(value, dict):
+        return {k: to_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_json(v) for v in value]
+    return value.tolist() if hasattr(value, 'tolist') else value
+
+
 @router.get(
     '/thumbnail/{image_id:path}',
     summary='Get image thumbnail',
@@ -44,8 +85,8 @@ def parse_style(style: str | None) -> dict | None:
 )
 async def get_thumbnail(
     image_id: str,
-    width: Annotated[int, Query(description='Maximum width', ge=1, le=4096)] = 256,
-    height: Annotated[int, Query(description='Maximum height', ge=1, le=4096)] = 256,
+    width: Annotated[int, Query(description='Maximum width', ge=1, le=MAX_OUTPUT_DIM)] = 256,
+    height: Annotated[int, Query(description='Maximum height', ge=1, le=MAX_OUTPUT_DIM)] = 256,
     encoding: Annotated[str, Query(description='Output format')] = 'JPEG',
     frame: Annotated[int, Query(description='Frame index')] = 0,
     style: Annotated[str | None, Query(description='JSON style')] = None,
@@ -67,11 +108,7 @@ async def get_thumbnail(
     Returns:
         Thumbnail image data.
     """
-    encoding_upper = encoding.upper()
-    if encoding_upper == 'JPG':
-        encoding_upper = 'JPEG'
-    elif encoding_upper == 'TIF':
-        encoding_upper = 'TIFF'
+    encoding_upper = parse_encoding(encoding)
 
     mime_type = MIME_TYPES.get(encoding.lower(), 'image/jpeg')
 
@@ -94,7 +131,7 @@ async def get_thumbnail(
             content=image_data,
             media_type=actual_mime or mime_type,
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 
@@ -116,23 +153,27 @@ async def get_thumbnail(
 )
 async def get_region(
     image_id: str,
-    left: Annotated[float, Query(description='Left coordinate')],
-    top: Annotated[float, Query(description='Top coordinate')],
-    right: Annotated[float | None, Query(description='Right coordinate')] = None,
-    bottom: Annotated[float | None, Query(description='Bottom coordinate')] = None,
-    width: Annotated[float | None, Query(description='Region width')] = None,
-    height: Annotated[float | None, Query(description='Region height')] = None,
+    left: Annotated[float, Query(allow_inf_nan=False, description='Left coordinate')],
+    top: Annotated[float, Query(allow_inf_nan=False, description='Top coordinate')],
+    right: Annotated[
+        float | None, Query(allow_inf_nan=False, description='Right coordinate'),
+    ] = None,
+    bottom: Annotated[
+        float | None, Query(allow_inf_nan=False, description='Bottom coordinate'),
+    ] = None,
+    width: Annotated[float | None, Query(allow_inf_nan=False, description='Region width')] = None,
+    height: Annotated[float | None, Query(allow_inf_nan=False, description='Region height')] = None,
     units: Annotated[
         str,
         Query(description='Coordinate units (base_pixels, pixels, mm, fraction)'),
     ] = 'base_pixels',
     max_width: Annotated[
         int | None,
-        Query(description='Maximum output width', alias='maxWidth'),
+        Query(description='Maximum output width', alias='maxWidth', ge=1),
     ] = None,
     max_height: Annotated[
         int | None,
-        Query(description='Maximum output height', alias='maxHeight'),
+        Query(description='Maximum output height', alias='maxHeight', ge=1),
     ] = None,
     encoding: Annotated[str, Query(description='Output format')] = 'JPEG',
     frame: Annotated[int, Query(description='Frame index')] = 0,
@@ -144,6 +185,10 @@ async def get_region(
     The region can be specified using either (left, top, right, bottom) or
     (left, top, width, height). Coordinates can be in various units including
     pixels, millimeters, or fractions of the image size.
+
+    Without maxWidth or maxHeight the region is returned at full resolution.
+    A request whose output would be larger than MAX_OUTPUT_DIM pixels on
+    either side is refused with 400 before any pixels are read.
 
     Args:
         image_id: Image identifier.
@@ -175,11 +220,7 @@ async def get_region(
             detail='Either bottom or height must be specified',
         )
 
-    encoding_upper = encoding.upper()
-    if encoding_upper == 'JPG':
-        encoding_upper = 'JPEG'
-    elif encoding_upper == 'TIF':
-        encoding_upper = 'TIFF'
+    encoding_upper = parse_encoding(encoding)
 
     mime_type = MIME_TYPES.get(encoding.lower(), 'image/jpeg')
 
@@ -202,25 +243,27 @@ async def get_region(
         if height is not None:
             region['height'] = height
 
-        # Build output specification
+        # Build output specification. Pass `output` only when a size was
+        # given: large_image reads kwargs.get('output', {}).get('maxWidth'),
+        # which fails when the key is present with value None.
+        region_kwargs = {'region': region, 'frame': frame}
         output = {}
         if max_width is not None:
             output['maxWidth'] = max_width
         if max_height is not None:
             output['maxHeight'] = max_height
+        if output:
+            region_kwargs['output'] = output
 
-        image_data, actual_mime = source.getRegion(
-            region=region,
-            output=output if output else None,
-            encoding=encoding_upper,
-            frame=frame,
-        )
+        check_region_size(source, **region_kwargs)
+
+        image_data, actual_mime = source.getRegion(encoding=encoding_upper, **region_kwargs)
 
         return Response(
             content=image_data,
             media_type=actual_mime or mime_type,
             headers={
-                'Cache-Control': 'public, max-age=3600',
+                'Cache-Control': 'private, max-age=3600',
             },
         )
 
@@ -241,8 +284,8 @@ async def get_region(
 )
 async def get_pixel(
     image_id: str,
-    x: Annotated[float, Query(description='X coordinate')],
-    y: Annotated[float, Query(description='Y coordinate')],
+    x: Annotated[float, Query(allow_inf_nan=False, description='X coordinate')],
+    y: Annotated[float, Query(allow_inf_nan=False, description='Y coordinate')],
     units: Annotated[str, Query(description='Coordinate units')] = 'base_pixels',
     frame: Annotated[int, Query(description='Frame index')] = 0,
     source_manager: SourceManager = Depends(get_source_manager),
@@ -262,14 +305,10 @@ async def get_pixel(
     try:
         source = source_manager.get_source(image_id)
 
-        # Get a 1x1 region at the specified location
-        region = {
-            'left': x,
-            'top': y,
-            'width': 1,
-            'height': 1,
-            'units': units,
-        }
+        left, top = base_pixel(source, x, y, units)
+        if not (0 <= left < source.sizeX and 0 <= top < source.sizeY):
+            raise HTTPException(status_code=404, detail='Pixel out of bounds')
+        region = {'left': left, 'top': top, 'width': 1, 'height': 1, 'units': 'base_pixels'}
 
         import large_image
 
@@ -334,7 +373,7 @@ async def get_histogram(
                 bins=bins,
                 output={'maxWidth': 2048, 'maxHeight': 2048},
             )
-            return hist_data
+            return to_json(hist_data)
         else:
             # Fallback: compute from thumbnail
             import large_image

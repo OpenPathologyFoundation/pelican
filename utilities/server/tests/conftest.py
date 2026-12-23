@@ -19,7 +19,15 @@ _mock_large_image.exceptions.TileSourceError = type(
 _mock_large_image.exceptions.TileSourceXYZRangeError = type(
     'TileSourceXYZRangeError', (Exception,), {},
 )
+# The values the region routes look names up in; test_real_slide.py uses the real ones.
+_mock_large_image.constants.TileInputUnits = {
+    None: 'base_pixels', 'base_pixels': 'base_pixels', 'fraction': 'fraction', 'mm': 'mm',
+}
+_mock_large_image.constants.TileOutputMimeTypes = {
+    'JPEG': 'image/jpeg', 'PNG': 'image/png', 'TIFF': 'image/tiff', 'TILED': 'image/tiff',
+}
 sys.modules['large_image'] = _mock_large_image
+sys.modules['large_image.constants'] = _mock_large_image.constants
 sys.modules['large_image.exceptions'] = _mock_large_image.exceptions
 
 
@@ -66,6 +74,9 @@ def mock_source():
     )
     source.getAssociatedImagesList.return_value = ['label', 'macro', 'thumbnail']
     source.getAssociatedImage.return_value = (b'\xff\xd8\xff' + b'\x00' * 50, 'image/jpeg')
+    # The region routes ask the tile iterator for the output size before decoding
+    # (limits.output_size). A test sets a larger one to exercise the refusal.
+    source.tileIterator.return_value.info = {'output': {'width': 256, 'height': 256}}
     return source
 
 

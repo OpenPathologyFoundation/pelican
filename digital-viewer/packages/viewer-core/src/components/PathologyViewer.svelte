@@ -242,7 +242,7 @@
       if (reviewSessionStarted) {
         const slideIds = caseDetails.slides.map((s) => s.slideId);
         const priority = caseDetails.priority === 'stat' ? 'stat' :
-                        caseDetails.priority === 'urgent' ? 'urgent' : 'routine';
+                        caseDetails.priority === 'rush' ? 'urgent' : 'routine';
         openReviewCase(caseId, priority, slideIds);
       }
 

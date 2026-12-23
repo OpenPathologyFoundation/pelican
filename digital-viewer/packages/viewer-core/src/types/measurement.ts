@@ -144,6 +144,9 @@ export interface MeasurementToolConfig {
   /** Display name */
   label: string;
 
+  /** Tooltip description */
+  description?: string;
+
   /** Icon (Unicode or SVG path) */
   icon: string;
 
