@@ -140,7 +140,7 @@ export const DEFAULT_STYLES: Record<AnnotationType, AnnotationStyle> = {
 };
 
 /** Annotation properties extending GeoJSON properties */
-export interface AnnotationProperties extends GeoJsonProperties {
+export interface AnnotationProperties extends NonNullable<GeoJsonProperties> {
   id: string;
   type: AnnotationType;
   label?: string;

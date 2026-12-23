@@ -24,7 +24,7 @@ export function createPoint(
   x: number,
   y: number,
   properties?: Partial<AnnotationProperties>
-): Annotation {
+): Feature<Point, AnnotationProperties> {
   const id = properties?.id || generateAnnotationId();
   const now = new Date().toISOString();
 
@@ -40,6 +40,8 @@ export function createPoint(
       style: { ...DEFAULT_STYLES.point, ...properties?.style },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -52,7 +54,7 @@ export function createRectangle(
   x2: number,
   y2: number,
   properties?: Partial<AnnotationProperties>
-): Annotation {
+): Feature<Polygon, AnnotationProperties> {
   const id = properties?.id || generateAnnotationId();
   const now = new Date().toISOString();
 
@@ -81,6 +83,8 @@ export function createRectangle(
       style: { ...DEFAULT_STYLES.rectangle, ...properties?.style },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -94,7 +98,7 @@ export function createEllipse(
   radiusY: number,
   numPoints = 64,
   properties?: Partial<AnnotationProperties>
-): Annotation {
+): Feature<Polygon, AnnotationProperties> {
   const id = properties?.id || generateAnnotationId();
   const now = new Date().toISOString();
 
@@ -119,6 +123,8 @@ export function createEllipse(
       metadata: { centerX, centerY, radiusX, radiusY },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -128,7 +134,7 @@ export function createEllipse(
 export function createPolygon(
   points: Array<{ x: number; y: number }>,
   properties?: Partial<AnnotationProperties>
-): Annotation {
+): Feature<Polygon, AnnotationProperties> {
   const id = properties?.id || generateAnnotationId();
   const now = new Date().toISOString();
 
@@ -154,6 +160,8 @@ export function createPolygon(
       style: { ...DEFAULT_STYLES.polygon, ...properties?.style },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -163,7 +171,7 @@ export function createPolygon(
 export function createPolyline(
   points: Array<{ x: number; y: number }>,
   properties?: Partial<AnnotationProperties>
-): Annotation {
+): Feature<LineString, AnnotationProperties> {
   const id = properties?.id || generateAnnotationId();
   const now = new Date().toISOString();
 
@@ -179,6 +187,8 @@ export function createPolyline(
       style: { ...DEFAULT_STYLES.polyline, ...properties?.style },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -212,6 +222,8 @@ export function createFreehand(
         style: { ...DEFAULT_STYLES.freehand, ...properties?.style },
         createdAt: now,
         updatedAt: now,
+        visibility: 'private',
+        isDeleted: false,
         ...properties,
       },
     };
@@ -228,6 +240,8 @@ export function createFreehand(
         style: { ...DEFAULT_STYLES.freehand, ...properties?.style },
         createdAt: now,
         updatedAt: now,
+        visibility: 'private',
+        isDeleted: false,
         ...properties,
       },
     };
@@ -261,6 +275,8 @@ export function createArrow(
       metadata: { hasArrowHead: true },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };
@@ -302,6 +318,8 @@ export function createRuler(
       },
       createdAt: now,
       updatedAt: now,
+      visibility: 'private',
+      isDeleted: false,
       ...properties,
     },
   };

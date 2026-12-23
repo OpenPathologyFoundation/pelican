@@ -31,13 +31,15 @@
   import type { Annotation, AnnotationType } from '../types';
 
   /** Props */
-  export let width: number;
-  export let height: number;
-  export let viewportTransform: { x: number; y: number; scale: number } = {
-    x: 0,
-    y: 0,
-    scale: 1,
-  };
+  let {
+    width,
+    height,
+    viewportTransform = { x: 0, y: 0, scale: 1 },
+  }: {
+    width: number;
+    height: number;
+    viewportTransform?: { x: number; y: number; scale: number };
+  } = $props();
 
   /** Internal state */
   let canvas: HTMLCanvasElement;
@@ -445,13 +447,17 @@
   });
 
   /** Reactive render */
-  $: if (ctx) {
-    render();
-  }
+  $effect(() => {
+    if (ctx) {
+      render();
+    }
+  });
 
-  $: if (viewportTransform && ctx) {
-    render();
-  }
+  $effect(() => {
+    if (viewportTransform && ctx) {
+      render();
+    }
+  });
 </script>
 
 <svelte:window on:keydown={handleKeyDown} />

@@ -165,7 +165,7 @@ export function validateFdpColors(config: {
   return {
     valid: issues.length === 0,
     primaryRatio: primaryRatio || 0,
-    secondaryRatio,
+    secondaryRatio: secondaryRatio ?? undefined,
     issues,
   };
 }
