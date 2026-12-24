@@ -4,14 +4,14 @@
   "description": "Review State Management - Diagnostic mode and workflow state for digital pathology",
   "type": "module",
   "svelte": "./src/index.ts",
-  "main": "dist/index.js",
+  "main": "./dist/src/index.js",
   "module": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "types": "./dist/types/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/types/index.d.ts",
       "svelte": "./src/index.ts",
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "import": "./dist/src/index.js"
     }
   },
   "files": [
@@ -19,7 +19,7 @@
     "src"
   ],
   "scripts": {
-    "build": "svelte-package",
+    "build": "svelte-package -i src",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest"
   },
@@ -27,14 +27,14 @@
     "@pathology/fdp-lib": "*"
   },
   "devDependencies": {
-    "@sveltejs/package": "^2.3.0",
-    "svelte": "^5.55.7",
-    "svelte-check": "^4.0.0",
-    "typescript": "^5.7.0",
-    "vitest": "^4.1.11"
+    "@sveltejs/package": "^4.0.1",
+    "svelte": "^5.56.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "svelte": "^5.55.7"
+    "svelte": "^5.56.0"
   },
   "keywords": [
     "pathology",

@@ -13,7 +13,8 @@ export interface CaseSummary {
   diagnosis: string;
   specimenType: string;
   status: string;
-  priority: 'stat' | 'rush' | 'routine';
+  /** A teaching case has no priority. */
+  priority: 'stat' | 'rush' | 'routine' | null;
   slideCount: number;
 }
 

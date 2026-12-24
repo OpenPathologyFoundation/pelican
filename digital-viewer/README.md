@@ -82,7 +82,7 @@ A modern, voice-enabled whole slide image viewer for digital pathology workflows
 ### Prerequisites
 
 - **Python 3.10+** with virtual environment
-- **Node.js 20+** with npm
+- **Node.js 24.22+ or 26.9+** with npm
 - Whole slide images (SVS, NDPI, TIFF, etc.)
 
 ### Step 1: Start the Tile Server (Python)

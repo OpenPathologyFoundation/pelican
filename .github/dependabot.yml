@@ -15,3 +15,23 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
+  # The viewer (Svelte, OpenSeadragon, Vite, Vitest). One pull request a week
+  # for minor and patch releases; a major release gets a pull request of its own.
+  - package-ecosystem: "npm"
+    directory: "/digital-viewer"
+    schedule:
+      interval: "weekly"
+    groups:
+      viewer-minor-and-patch:
+        update-types: ["minor", "patch"]
+  # The tile server (FastAPI, psycopg, PyJWT).
+  - package-ecosystem: "pip"
+    directory: "/utilities/server"
+    schedule:
+      interval: "weekly"
+    groups:
+      server-minor-and-patch:
+        update-types: ["minor", "patch"]

@@ -13,7 +13,9 @@
 #     -e LARGE_IMAGE_SERVER_JWT_SECRET=your-secret-key \
 #     -v /path/to/slides:/images large-image-server
 
-FROM python:3.12-slim
+# Python 3.14, not 3.15: pillow-jxl-plugin (pulled in by the [common] extra)
+# publishes no Linux wheel for 3.15 yet, and building it needs a Rust toolchain.
+FROM python:3.14-slim
 
 # Install system dependencies for image format support
 # - openslide-tools: SVS, NDPI, VMS, SCN, MRXS support
@@ -36,9 +38,10 @@ WORKDIR /app
 COPY pyproject.toml setup.py README.md ./
 COPY large_image_server/ ./large_image_server/
 
-# Install the server with common image format support
+# Install the server with common image format support, JWT authentication
+# and the PostgreSQL driver for the case database
 # Use --no-cache-dir to reduce image size
-RUN pip install --no-cache-dir -e ".[common,jwt]"
+RUN pip install --no-cache-dir -e ".[common,jwt,db]"
 
 # Create directory for images (mount point)
 RUN mkdir -p /images

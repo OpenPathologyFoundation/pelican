@@ -130,7 +130,7 @@ describe('Error Handling (SYS-ERR-*)', () => {
   });
 
   describe('TEST-ERR-002: Service Unavailable', () => {
-    it('should detect portal service failure', () => {
+    it('should detect portal service failure', async () => {
       const checkServiceAvailability = async (endpoint: string): Promise<boolean> => {
         try {
           const response = await fetch(endpoint, { method: 'HEAD' });
@@ -145,7 +145,7 @@ describe('Error Handling (SYS-ERR-*)', () => {
       global.fetch = mockFetch;
 
       // The function should return false when service is down
-      expect(checkServiceAvailability('/api/health')).resolves.toBe(false);
+      await expect(checkServiceAvailability('/api/health')).resolves.toBe(false);
     });
 
     it('should categorize service unavailable error', () => {

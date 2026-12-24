@@ -158,7 +158,7 @@
         >
           <div class="case-search__item-main">
             <span class="case-search__item-id">{item.caseId}</span>
-            {#if item.priority !== 'routine'}
+            {#if item.priority === 'stat' || item.priority === 'rush'}
               <span class="case-search__priority {getPriorityClass(item.priority)}">
                 {item.priority.toUpperCase()}
               </span>

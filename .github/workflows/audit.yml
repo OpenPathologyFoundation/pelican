@@ -1,0 +1,54 @@
+name: Dependency audit
+
+# Known vulnerabilities in what the viewer and the tile server install.
+# Weekly, because an advisory can be published against a version that was
+# clean when it was merged; and on any pull request that changes dependencies.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - digital-viewer/package.json
+      - digital-viewer/package-lock.json
+      - digital-viewer/packages/*/package.json
+      - setup.py
+      - sources/*/setup.py
+      - utilities/server/setup.py
+      - .github/workflows/audit.yml
+
+jobs:
+  digital-viewer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: digital-viewer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Reads package-lock.json; nothing is installed.
+      - run: npm audit
+
+  tile-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install the tile server as LOCAL_SETUP.md does
+        run: |
+          pip install -e . -e sources/openslide -e sources/tifffile -e "utilities/server[jwt,db,test]"
+          pip install pip-audit
+      - name: Audit
+        # --skip-editable: this repository's own packages are not on PyPI.
+        #
+        # Ignored, with the reason; take the line out when a fixed release exists:
+        # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940), Pillow: ImageMath integer
+        #   division of INT32_MIN by -1 crashes. No fixed Pillow release as of
+        #   2026-12-24, and nothing here or in the dependencies calls ImageMath.
+        run: pip-audit --skip-editable --ignore-vuln GHSA-rr9w-vmjp-9cg9

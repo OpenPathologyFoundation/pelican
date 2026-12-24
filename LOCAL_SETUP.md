@@ -44,6 +44,8 @@ stops with "no matches found".
 Do not install with the `[common]` or `[all]` extras. They take the slide
 readers from PyPI, and pip then stops with "ResolutionImpossible".
 
+The viewer needs Node 24.22 or later, or Node 26.9 or later (`node --version`).
+
 ## 2. Create the database (once)
 
 Start Postgres. It listens on port 5433:
@@ -153,6 +155,28 @@ cd $P/digital-viewer && npm test
 Six of the viewer's tests talk to a tile server on port 8000 and need
 `KID-MED-034.ome.tif` in its `--image-dir`. They run when the tile server is
 started as in step 3, and are skipped when no tile server is running.
+
+To check for known vulnerabilities and for newer releases of what is
+installed:
+
+```bash
+cd $P/digital-viewer && npm audit && npm outdated
+cd $P && pip install pip-audit && pip-audit --skip-editable && pip list --outdated
+```
+
+Three results are expected and need no action:
+
+- `pip-audit` reports one advisory against Pillow (GHSA-rr9w-vmjp-9cg9, a
+  crash in `ImageMath`). No fixed Pillow exists yet and nothing here calls
+  `ImageMath`.
+- `pip list --outdated` lists the `large-image` packages (they are this
+  repository, installed from source) and `zarr`, which is held below 3.5
+  because 3.5 cannot read OME-TIFF slides through `tifffile`.
+- `npm outdated` lists TypeScript 7. The viewer stays on TypeScript 6 until
+  `svelte-check` supports 7 without extra configuration.
+
+GitHub runs the two audits every Monday (`.github/workflows/audit.yml`), and
+Dependabot opens pull requests for new releases (`.github/dependabot.yml`).
 
 ## 6. Get new work from the cloud branches
 

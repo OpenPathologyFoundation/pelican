@@ -162,7 +162,7 @@
         pinchToZoom: true,
       },
       // Cast: tileRetryMax/tileRetryDelay are OSD v5 options that
-      // @types/openseadragon (v3-era) doesn't declare yet.
+      // OpenSeadragon's type definitions don't declare.
     } as OpenSeadragon.Options);
 
     // Create tile source factory and sync auth token
@@ -310,11 +310,12 @@
     let source: OpenSeadragon.TileSource | string = tileSource;
     if (isDziUrl(tileSource)) {
       const descriptor = await fetchDziDescriptor(tileSource, get(authToken));
-      // Cast: @types/openseadragon declares only the positional constructor.
+      // Cast: OpenSeadragon's type definitions declare only the positional constructor.
       source = new (OpenSeadragon as any).DziTileSource(descriptor) as OpenSeadragon.TileSource;
     }
     if (!viewer || request !== openRequest) return false;
-    viewer.open(source);
+    // As a specifier ({ tileSource }): the form OpenSeadragon's types declare for open().
+    viewer.open({ tileSource: source });
     return true;
   }
 
@@ -371,7 +372,7 @@
   /** Set rotation */
   export function setRotation(degrees: number, immediately = false): void {
     if (!viewer) return;
-    // @types/openseadragon types Viewport.setRotation as 1-arg; OSD v5 accepts (degrees, immediately).
+    // OpenSeadragon's types declare Viewport.setRotation as 1-arg; it accepts (degrees, immediately).
     (viewer.viewport.setRotation as (degrees: number, immediately?: boolean) => void)(degrees, immediately);
   }
 

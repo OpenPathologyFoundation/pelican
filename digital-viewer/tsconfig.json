@@ -13,9 +13,8 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "esModuleInterop": true,
-    "baseUrl": ".",
     "paths": {
-      "@pathology/*": ["packages/*/src"]
+      "@pathology/*": ["./packages/*/src"]
     },
     "types": ["vite/client"]
   },
