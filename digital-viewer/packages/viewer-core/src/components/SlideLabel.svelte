@@ -11,6 +11,7 @@
 
   import { slideMetadata, currentSlideId } from '../stores';
   import { getApiClient } from '../api-client';
+  import { authImage } from '../auth-image';
 
   /** Props */
   interface Props {
@@ -235,7 +236,7 @@
           <div class="label-image-container">
             <span class="label-key">Label Image</span>
             <img
-              src={labelImageUrl}
+              {@attach authImage(labelImageUrl)}
               alt="Slide label"
               class="label-image"
               onerror={handleLabelError}
@@ -248,7 +249,7 @@
           <div class="label-image-container">
             <span class="label-key">Macro Image</span>
             <img
-              src={macroImageUrl}
+              {@attach authImage(macroImageUrl)}
               alt="Slide macro"
               class="label-image"
               onerror={handleMacroError}
@@ -384,7 +385,7 @@
                 <div class="modal-image">
                   <span class="info-label">Label Image</span>
                   <img
-                    src={labelImageUrl}
+                    {@attach authImage(labelImageUrl)}
                     alt="Slide label"
                     class="label-image-large"
                     onerror={handleLabelError}
@@ -397,7 +398,7 @@
                 <div class="modal-image">
                   <span class="info-label">Macro Image</span>
                   <img
-                    src={macroImageUrl}
+                    {@attach authImage(macroImageUrl)}
                     alt="Slide macro overview"
                     class="label-image-large"
                     onerror={handleMacroError}

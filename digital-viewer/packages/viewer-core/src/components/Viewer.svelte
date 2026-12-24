@@ -8,7 +8,7 @@
 
   import { onMount, onDestroy } from 'svelte';
   import OpenSeadragon from 'openseadragon';
-  import { TileSourceFactory } from '../tile-source';
+  import { TileSourceFactory, fetchDziDescriptor, isDziUrl } from '../tile-source';
   import { createTilePrefetcher, type TilePrefetchConfig } from '../tile-prefetcher';
   import { createTileFailureTracker, type TileFailureConfig } from '../tile-failure-tracker';
   import { get } from 'svelte/store';
@@ -293,6 +293,31 @@
     onready?.();
   }
 
+  /** Counts requests to open a slide or frame; a result that arrives for an older one is dropped */
+  let openRequest = 0;
+
+  /**
+   * Hand a tile source to OpenSeadragon (SRS SYS-INT-002).
+   *
+   * A DeepZoom descriptor is fetched here, with the token, and not by
+   * OpenSeadragon: see fetchDziDescriptor. Returns false when a newer request
+   * has replaced this one.
+   */
+  async function openTileSource(
+    tileSource: OpenSeadragon.TileSource | string,
+    request: number
+  ): Promise<boolean> {
+    let source: OpenSeadragon.TileSource | string = tileSource;
+    if (isDziUrl(tileSource)) {
+      const descriptor = await fetchDziDescriptor(tileSource, get(authToken));
+      // Cast: @types/openseadragon declares only the positional constructor.
+      source = new (OpenSeadragon as any).DziTileSource(descriptor) as OpenSeadragon.TileSource;
+    }
+    if (!viewer || request !== openRequest) return false;
+    viewer.open(source);
+    return true;
+  }
+
   /** Open a slide */
   async function openSlide(id: string): Promise<void> {
     if (!viewer || !tileSourceFactory) return;
@@ -302,13 +327,16 @@
     currentSlideId.set(id);
     currentFrameIndex.set(0);
 
+    const request = ++openRequest;
     try {
       const { tileSource, metadata } = await tileSourceFactory.createTileSource(id);
+      if (request !== openRequest) return; // a newer slide or frame was asked for
       slideMetadata.set(metadata);
       lastOpenedFrame = 0; // prevent effect from re-opening frame 0
 
-      viewer.open(tileSource);
+      await openTileSource(tileSource, request);
     } catch (error) {
+      if (request !== openRequest) return;
       const errorMsg = error instanceof Error ? error.message : 'Failed to open slide';
       viewerError.set(errorMsg);
       isLoading.set(false);
@@ -428,13 +456,14 @@
   $effect(() => {
     const token = $authToken;
     if (viewer) {
+      // setAjaxHeaders, not an assignment to viewer.ajaxHeaders: an open slide
+      // keeps its own copy of the headers, so after an assignment its tiles
+      // went on being requested with the old token. setAjaxHeaders also
+      // updates the open slide, its queued tiles and the navigator.
+      (viewer as any).setAjaxHeaders(token ? { Authorization: `Bearer ${token}` } : {});
       if (token) {
-        // Update OSD headers for all subsequent tile requests
-        (viewer as any).ajaxHeaders = { Authorization: `Bearer ${token}` };
         // Clear auth expired state since we have a fresh token
         authExpired.set(false);
-      } else {
-        (viewer as any).ajaxHeaders = {};
       }
     }
     // Also update the tile source factory for metadata fetches
@@ -470,7 +499,19 @@
     };
     viewer.addHandler('open', restoreHandler);
 
-    viewer.open(tileSource);
+    const request = ++openRequest;
+    openTileSource(tileSource, request).then(
+      (opened) => {
+        if (!opened) viewer?.removeHandler('open', restoreHandler);
+      },
+      (error) => {
+        viewer?.removeHandler('open', restoreHandler);
+        if (request !== openRequest) return;
+        const errorMsg = error instanceof Error ? error.message : 'Failed to open frame';
+        viewerError.set(errorMsg);
+        onopenfailed?.({ error: errorMsg });
+      }
+    );
   });
 
   /** Keyboard handler for frame navigation */

@@ -267,6 +267,10 @@ export function createTilePrefetcher(
       const response = await fetch(request.url, {
         mode: 'cors',
         credentials: 'same-origin',
+        // The headers the viewer sends with its own tile requests, the
+        // sign-in token among them (SRS SYS-INT-002). Without them a tile
+        // server with sign-in on answers 401 to every prefetch.
+        headers: { ...((viewer as unknown as { ajaxHeaders?: Record<string, string> }).ajaxHeaders ?? {}) },
         // Let browser cache handle this based on Cache-Control headers
       });
 
