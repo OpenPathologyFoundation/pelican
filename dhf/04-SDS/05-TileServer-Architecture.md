@@ -123,12 +123,18 @@ app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins)
 - LRU cache keeps frequently-accessed sources open
 - Configurable cache size based on available memory
 
+**Cache key:**
+- One entry per (file, tile format). A `TileSource` encodes every tile in the format it was opened with; `getTile` takes no format of its own
+- Tile routes (XYZ, DeepZoom) ask for the source in the format of the request
+- Region, thumbnail and associated-image routes use the source in the default format and pass the output format with each call
+- `source_cache_size` counts entries, so a slide served in two tile formats takes two
+
 **Interface:**
 ```python
 class SourceManager:
-    def get_source(self, image_id: str) -> TileSource
-    def close_source(self, image_id: str) -> None
-    def clear_cache(self) -> None
+    def get_source(self, image_id: str, style=None, encoding: str | None = None) -> TileSource
+    def close_source(self, image_id: str) -> bool   # closes every format of the file
+    def clear_cache(self) -> int
 ```
 
 ### 3.3 XYZ Tile Router (MOD-TLS-003)
@@ -154,8 +160,8 @@ GET /tiles/{image_id}/{z}/{x}/{y}.{format}
 ```python
 @router.get("/tiles/{image_id}/{z}/{x}/{y}.{format}")
 async def get_tile(image_id: str, z: int, x: int, y: int, format: str = "png"):
-    source = source_manager.get_source(image_id)
-    tile = source.getTile(x, y, z, encoding=format.upper())
+    source = source_manager.get_source(image_id, encoding=format.upper())
+    tile = source.getTile(x, y, z)
     return Response(content=tile, media_type=f"image/{format}")
 ```
 
@@ -371,13 +377,13 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
       │                 │                 │                 │
       │ GET /tiles/x.svs/5/10/20.png     │                 │
       │────────────────▶│                 │                 │
-      │                 │ get_source("x.svs")               │
+      │                 │ get_source("x.svs", "PNG")        │
       │                 │────────────────▶│                 │
       │                 │                 │ [cache hit?]    │
       │                 │                 │────────────────▶│
       │                 │                 │ TileSource      │
       │                 │◀────────────────│                 │
-      │                 │ getTile(10, 20, 5, encoding='PNG')│
+      │                 │ getTile(10, 20, 5)                │
       │                 │────────────────────────────────────▶
       │                 │                 │     tile bytes  │
       │                 │◀────────────────────────────────────

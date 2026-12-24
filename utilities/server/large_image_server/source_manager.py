@@ -39,7 +39,8 @@ class SourceManager:
         settings = get_settings()
         self._image_dir = image_dir or settings.image_dir
         self._max_sources = max_sources or settings.source_cache_size
-        self._sources: OrderedDict[str, tuple[Any, float]] = OrderedDict()
+        # One entry per (file, tile format): see get_source.
+        self._sources: OrderedDict[tuple[str, str], tuple[Any, float]] = OrderedDict()
         self._lock = threading.RLock()
         self._allowed_extensions = settings.allowed_extensions
 
@@ -135,11 +136,25 @@ class SourceManager:
     ) -> Any:
         """Get a tile source for the given image.
 
+        A tile source encodes every tile it returns in the format it was
+        opened with: getTile takes no format of its own. The cache therefore
+        holds one source per (file, tile format). With the file alone as the
+        key, whichever request reached a slide first fixed the format of all
+        its later tiles, so a PNG or TIFF request could leave the viewer with
+        .jpeg tiles that were not JPEG.
+
+        Only the tile routes need to pass ``encoding``. getRegion, getThumbnail
+        and getAssociatedImage take the output format with each call, so the
+        routes built on them use the source in the default format and share it
+        with the viewer's tiles.
+
         Args:
             image_id: Image identifier.
             style: Optional style configuration.
-            encoding: Optional encoding (JPEG, PNG, TIFF).
+            encoding: Format of the tiles getTile returns (JPEG, PNG, TIFF).
+                Defaults to the configured default encoding.
             **kwargs: Additional arguments passed to large_image.open().
+                A source opened with any is not cached.
 
         Returns:
             TileSource instance.
@@ -152,10 +167,12 @@ class SourceManager:
         path = self._resolve_image_path(image_id)
         self._validate_extension(path)
 
-        # Build cache key including style
-        cache_key = str(path)
-        if style:
-            # Style sources can't be cached the same way
+        tile_encoding = encoding or settings.default_encoding
+
+        # Styled sources, and sources opened with other arguments, are not
+        # cached: the key says nothing about them.
+        cache_key: tuple[str, str] | None = (str(path), tile_encoding)
+        if style or kwargs:
             cache_key = None
 
         with self._lock:
@@ -169,7 +186,7 @@ class SourceManager:
 
             # Open new source
             open_kwargs = {
-                'encoding': encoding or settings.default_encoding,
+                'encoding': tile_encoding,
                 'jpegQuality': settings.jpeg_quality,
                 'jpegSubsampling': settings.jpeg_subsampling,
             }
@@ -244,16 +261,16 @@ class SourceManager:
             True if the source was found and closed, False otherwise.
         """
         try:
-            path = self._resolve_image_path(image_id)
-            cache_key = str(path)
+            path = str(self._resolve_image_path(image_id))
         except FileNotFoundError:
             return False
 
         with self._lock:
-            if cache_key in self._sources:
-                del self._sources[cache_key]
-                return True
-        return False
+            # A file can be open once per tile format; close them all.
+            keys = [key for key in self._sources if key[0] == path]
+            for key in keys:
+                del self._sources[key]
+            return bool(keys)
 
     def clear_cache(self) -> int:
         """Clear all cached sources.
@@ -276,7 +293,13 @@ class SourceManager:
             return {
                 'cached_sources': len(self._sources),
                 'max_sources': self._max_sources,
-                'sources': list(self._sources.keys()),
+                # One line per file, as before; a file open in two tile
+                # formats counts twice in cached_sources and is listed once.
+                'sources': list(dict.fromkeys(path for path, _ in self._sources)),
+                'entries': [
+                    {'path': path, 'encoding': tile_encoding}
+                    for path, tile_encoding in self._sources
+                ],
             }
 
 

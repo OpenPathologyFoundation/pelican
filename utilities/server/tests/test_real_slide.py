@@ -136,6 +136,24 @@ REQUESTS = {
     'histogram': f'/histogram/{SLIDE_ID}?bins=8',
     # A 1 x 1 region in fraction units was the whole slide; /pixel now reads one base pixel.
     'pixel_fraction_units': f'/pixel/{SLIDE_ID}?x=0.5&y=0.5&units=fraction',
+    # Tiles in each format, asked for after PNG regions (above) and a TIFF
+    # region have already opened the slide. Requests are sent in this order.
+    'region_tiff': f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=TIFF',
+    'tile_jpeg': f'/tiles/{SLIDE_ID}/0/0/0.jpeg',
+    'tile_png': f'/tiles/{SLIDE_ID}/0/0/0.png',
+    'tile_tiff': f'/tiles/{SLIDE_ID}/0/0/0.tiff',
+    'tile_jpeg_again': f'/tiles/{SLIDE_ID}/0/0/0.jpeg',
+    'tile_query_jpeg': f'/tiles/{SLIDE_ID}/tile?z=0&x=0&y=0&encoding=JPEG',
+    'deepzoom_jpeg': f'/deepzoom/{SLIDE_ID}_files/13/0_0.jpeg',
+    'deepzoom_png': f'/deepzoom/{SLIDE_ID}_files/13/0_0.png',
+    'deepzoom_jpeg_encoded': f'/deepzoom/{ENCODED_ID}_files/13/0_0.jpeg',
+    'region_png_after_tiles': (
+        f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=PNG'
+    ),
+    'region_jpeg_after_tiles': (
+        f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=JPEG'
+    ),
+    'thumbnail_png_after_tiles': f'/thumbnail/{SLIDE_ID}?width=256&height=256&encoding=PNG',
 }
 
 
@@ -319,6 +337,49 @@ class TestOutputLimit:
 
     def test_pixel_outside_the_slide_is_404(self, responses):
         assert responses['pixel_outside']['status'] == 404
+
+
+class TestFormatIsPerRequest:
+    """The first request to a slide used to fix the format of all its later tiles.
+
+    The cache of open slides was keyed by the file alone, and a slide is opened
+    in one tile format. After a PNG or TIFF request had opened a slide, the
+    viewer's .jpeg tiles came back as PNG or TIFF bytes labelled image/jpeg,
+    which a browser does not display. By the time these tiles are asked for,
+    PNG and TIFF regions have opened the slide.
+    """
+
+    @pytest.mark.parametrize(('name', 'image_format', 'content_type'), [
+        ('tile_jpeg', 'JPEG', 'image/jpeg'),
+        ('tile_png', 'PNG', 'image/png'),
+        ('tile_tiff', 'TIFF', 'image/tiff'),
+        ('tile_jpeg_again', 'JPEG', 'image/jpeg'),
+        ('tile_query_jpeg', 'JPEG', 'image/jpeg'),
+        ('deepzoom_jpeg', 'JPEG', 'image/jpeg'),
+        ('deepzoom_png', 'PNG', 'image/png'),
+        ('deepzoom_jpeg_encoded', 'JPEG', 'image/jpeg'),
+    ])
+    def test_tile_is_in_the_format_asked_for(self, responses, name, image_format, content_type):
+        r = responses[name]
+        assert r['status'] == 200, r
+        assert r['content_type'] == content_type
+        assert r['image_format'] == image_format, r
+
+    @pytest.mark.parametrize(('name', 'image_format'), [
+        ('region_tiff', 'TIFF'),
+        ('region_png_after_tiles', 'PNG'),
+        ('region_jpeg_after_tiles', 'JPEG'),
+        ('thumbnail_png_after_tiles', 'PNG'),
+    ])
+    def test_region_is_in_the_format_asked_for(self, responses, name, image_format):
+        r = responses[name]
+        assert r['status'] == 200, r
+        assert r['image_format'] == image_format, r
+
+    @pytest.mark.parametrize('name', ['region_tiff', 'region_png_after_tiles'])
+    def test_lossless_region_has_the_slide_pixels(self, responses, name):
+        # Pixels from base level at (1024, 1024): the square at column 4, row 4.
+        assert tuple(responses[name]['pixel_0_0']) == square_color(4, 4)
 
 
 @pytest.mark.parametrize('name', [n for n in REQUESTS if n.startswith('bad_')])
