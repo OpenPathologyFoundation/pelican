@@ -1,6 +1,6 @@
 {
   "name": "@pathology/telemetry",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Telemetry Governance - 3-tier telemetry model for digital pathology",
   "type": "module",
   "main": "dist/index.js",

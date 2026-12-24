@@ -189,6 +189,8 @@ is nothing to reinstall for a change to Python code. Run `npm install` again
 only when `digital-viewer/package.json` changed, and the `pip install` line
 of step 1 only when a `setup.py` changed.
 
+How a version is released is in [RELEASING.md](RELEASING.md).
+
 ## 7. Stop
 
 Press Ctrl+C in Terminals 2 and 3. Stop the database with:

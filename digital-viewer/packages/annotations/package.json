@@ -1,6 +1,6 @@
 {
   "name": "@pathology/annotations",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Annotation System - GeoJSON-based annotations for digital pathology",
   "type": "module",
   "svelte": "./src/index.ts",

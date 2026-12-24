@@ -1,6 +1,6 @@
 {
   "name": "@pathology/session-service",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Session Awareness Service - WebSocket hub for FDP Layer 2 cross-context awareness",
   "type": "module",
   "main": "dist/index.js",

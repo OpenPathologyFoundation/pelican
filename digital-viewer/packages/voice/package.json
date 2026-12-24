@@ -1,6 +1,6 @@
 {
   "name": "@pathology/voice",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Voice Interface - Hands-free control and intent classification for digital pathology",
   "type": "module",
   "svelte": "./src/index.ts",

@@ -1,6 +1,6 @@
 {
   "name": "@pathology/fdp-lib",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Focus Declaration Protocol - Safety mechanism for pathology case identification",
   "type": "module",
   "main": "dist/index.js",

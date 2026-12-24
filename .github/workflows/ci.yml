@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  # The release workflow runs these same jobs on a tagged commit.
+  workflow_call:
 
 jobs:
   digital-viewer:
@@ -23,6 +25,8 @@ jobs:
           cache: npm
           cache-dependency-path: digital-viewer/package-lock.json
       - run: npm ci
+      # Every package in the viewer declares the same version.
+      - run: node scripts/check-versions.mjs
       - run: npm run check
       - run: npm test
       - run: npm run build
