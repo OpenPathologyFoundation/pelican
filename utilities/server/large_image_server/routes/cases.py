@@ -105,8 +105,9 @@ async def list_cases() -> list[dict[str, Any]]:
 @router.get(
     '/cases/search',
     summary='Search cases by case ID, patient name or diagnosis',
-    description='Find the clinical cases whose case ID, patient name or final '
-    'diagnosis contains the query. Letter case is ignored.',
+    description='Find the clinical and teaching cases whose case ID, patient name '
+    'or final diagnosis contains the query. Letter case is ignored. A teaching '
+    'case has no patient. Clinical cases come first.',
 )
 async def search_cases(
     q: str = Query(..., min_length=1),

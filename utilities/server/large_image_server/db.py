@@ -621,15 +621,20 @@ def _like_pattern(text: str) -> str:
 
 
 def search_cases(query: str, limit: int = 20) -> list[dict[str, Any]]:
-    """Search clinical cases by case ID, patient name or diagnosis.
+    """Search clinical and teaching cases by case ID, patient name or diagnosis.
 
     A case is found when the query occurs, in any letter case, in its case
     ID, in the name of its patient, or in the final diagnosis of one of its
-    parts.
+    parts. A teaching case has no patient, so only its case ID and its
+    diagnoses are looked in.
+
+    The clinical cases come first, then the teaching cases, each in the order
+    of their case IDs, and ``limit`` cases at most in all.
     """
     query = query.strip()
     if not query:
         return []
+    pattern = _like_pattern(query)
     rows = _fetchall(
         """
         SELECT c.case_id,
@@ -661,7 +666,7 @@ def search_cases(query: str, limit: int = 20) -> list[dict[str, Any]]:
          ORDER BY c.case_id
          LIMIT %(limit)s
         """,
-        {'pattern': _like_pattern(query), 'limit': limit},
+        {'pattern': pattern, 'limit': limit},
     )
 
     result = []
@@ -678,7 +683,61 @@ def search_cases(query: str, limit: int = 20) -> list[dict[str, Any]]:
             'priority': r['priority'],
             'slideCount': r['slide_count'],
         })
+    if len(result) < limit:
+        result.extend(_search_teaching_cases(pattern, limit - len(result)))
     return result
+
+
+def _search_teaching_cases(pattern: str, limit: int) -> list[dict[str, Any]]:
+    """Find the teaching cases whose case ID or diagnosis fits a LIKE pattern.
+
+    The cases have the form search_cases gives a clinical case. A teaching
+    case has no patient: its patient name and patient ID are empty.
+    """
+    rows = _fetchall(
+        """
+        SELECT c.case_id,
+               c.specimen_type,
+               c.accession_date,
+               c.status,
+               c.priority,
+               (SELECT fp.final_diagnosis
+                  FROM wsi_edu.parts fp
+                 WHERE fp.case_id = c.id
+                 ORDER BY fp.part_label
+                 LIMIT 1) AS diagnosis,
+               (SELECT count(*)
+                  FROM wsi_edu.slides s
+                  JOIN wsi_edu.blocks b ON b.id = s.block_id
+                  JOIN wsi_edu.parts  p ON p.id = b.part_id
+                 WHERE p.case_id = c.id) AS slide_count
+          FROM wsi_edu.cases c
+         WHERE c.case_id ILIKE %(pattern)s ESCAPE '\\'
+            OR EXISTS (
+                   SELECT 1
+                     FROM wsi_edu.parts dp
+                    WHERE dp.case_id = c.id
+                      AND dp.final_diagnosis ILIKE %(pattern)s ESCAPE '\\'
+               )
+         ORDER BY c.case_id
+         LIMIT %(limit)s
+        """,
+        {'pattern': pattern, 'limit': limit},
+    )
+    return [
+        {
+            'caseId': r['case_id'],
+            'patientName': '',
+            'patientId': '',
+            'accessionDate': str(r['accession_date']) if r['accession_date'] else None,
+            'diagnosis': r['diagnosis'],
+            'specimenType': r['specimen_type'],
+            'status': r['status'],
+            'priority': r['priority'],
+            'slideCount': r['slide_count'],
+        }
+        for r in rows
+    ]
 
 
 # ---------------------------------------------------------------------------

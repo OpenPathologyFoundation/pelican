@@ -359,17 +359,70 @@ class TestListCases:
 # search_cases()
 # ---------------------------------------------------------------------------
 
+def _make_teaching_row():
+    """A row of the teaching-case search, as the database gives it."""
+    return {
+        'case_id': 'EDU26-00002',
+        'specimen_type': 'Lung, lower lobe, resection',
+        'accession_date': None,
+        'status': 'active',
+        'priority': None,
+        'diagnosis': 'Papillary adenocarcinoma, NOS',
+        'slide_count': 1,
+    }
+
+
 class TestSearchCases:
 
     @patch.object(db, '_get_case_diagnosis', return_value='Invasive ductal carcinoma')
     @patch.object(db, '_fetchall')
     def test_returns_formatted_cases(self, mock_fetch, mock_diag):
-        mock_fetch.return_value = [_make_case_row()]
+        mock_fetch.side_effect = [[_make_case_row()], []]
 
         cases = db.search_cases('oquuski')
         assert [c['caseId'] for c in cases] == ['S26-0001']
         assert cases[0]['patientName'] == 'Thisovau Oquuski'
         assert cases[0]['diagnosis'] == 'Invasive ductal carcinoma'
+
+    @patch.object(db, '_get_case_diagnosis', return_value='Invasive ductal carcinoma')
+    @patch.object(db, '_fetchall')
+    def test_teaching_cases_follow_clinical_cases(self, mock_fetch, mock_diag):
+        mock_fetch.side_effect = [[_make_case_row()], [_make_teaching_row()]]
+
+        cases = db.search_cases('carcinoma')
+        assert [c['caseId'] for c in cases] == ['S26-0001', 'EDU26-00002']
+        teaching = cases[1]
+        assert teaching['patientName'] == ''
+        assert teaching['patientId'] == ''
+        assert teaching['diagnosis'] == 'Papillary adenocarcinoma, NOS'
+        assert teaching['slideCount'] == 1
+        assert set(teaching) == set(cases[0])
+
+    @patch.object(db, '_get_case_diagnosis', return_value=None)
+    @patch.object(db, '_fetchall')
+    def test_looks_in_teaching_case_id_and_diagnosis(self, mock_fetch, mock_diag):
+        mock_fetch.return_value = []
+        db.search_cases('EDU26', limit=5)
+
+        sql, params = mock_fetch.call_args_list[1].args
+        assert 'FROM wsi_edu.cases c' in sql
+        assert 'c.case_id ILIKE %(pattern)s' in sql
+        assert 'dp.final_diagnosis ILIKE %(pattern)s' in sql
+        assert params == {'pattern': '%EDU26%', 'limit': 5}
+
+    @patch.object(db, '_get_case_diagnosis', return_value=None)
+    @patch.object(db, '_fetchall')
+    def test_teaching_cases_fill_what_the_limit_leaves(self, mock_fetch, mock_diag):
+        mock_fetch.side_effect = [[_make_case_row(), _make_case_row()], [_make_teaching_row()]]
+        assert len(db.search_cases('carcinoma', limit=3)) == 3
+        assert mock_fetch.call_args_list[1].args[1]['limit'] == 1
+
+    @patch.object(db, '_get_case_diagnosis', return_value=None)
+    @patch.object(db, '_fetchall')
+    def test_teaching_cases_not_asked_for_when_the_limit_is_reached(self, mock_fetch, mock_diag):
+        mock_fetch.side_effect = [[_make_case_row(), _make_case_row()]]
+        assert len(db.search_cases('carcinoma', limit=2)) == 2
+        assert mock_fetch.call_count == 1
 
     @patch.object(db, '_get_case_diagnosis', return_value=None)
     @patch.object(db, '_fetchall')
@@ -377,7 +430,8 @@ class TestSearchCases:
         mock_fetch.return_value = []
         db.search_cases('carcinoma', limit=5)
 
-        sql, params = mock_fetch.call_args.args
+        sql, params = mock_fetch.call_args_list[0].args
+        assert 'FROM wsi.cases c' in sql
         assert 'c.case_id ILIKE %(pattern)s' in sql
         assert 'pt.display_name ILIKE %(pattern)s' in sql
         assert 'pt.given_name, pt.family_name' in sql
@@ -395,7 +449,7 @@ class TestSearchCases:
     def test_query_is_looked_for_as_written(self, mock_fetch, mock_diag, query, pattern):
         mock_fetch.return_value = []
         db.search_cases(query)
-        assert mock_fetch.call_args.args[1]['pattern'] == pattern
+        assert [call.args[1]['pattern'] for call in mock_fetch.call_args_list] == [pattern, pattern]
 
     @pytest.mark.parametrize('query', ['', '   '])
     @patch.object(db, '_fetchall')

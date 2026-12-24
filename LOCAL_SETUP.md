@@ -133,9 +133,10 @@ It opens <http://localhost:5173/> in your browser.
   you typed occurs in its case ID, in its patient's name, or in its
   diagnosis; letter case does not matter. Try `S26`, `Oquuski` or
   `carcinoma`.
-- **Teaching cases** (`EDU26-00001` to `EDU26-00010`) are not found by the
-  search. Open one directly by its slide:
-  <http://localhost:5173/?slide=EDU26-00001_01-01-01>
+- **Teaching cases** (`EDU26-00001` to `EDU26-00010`) are found the same
+  way, by case ID or diagnosis; they have no patient. Try `EDU26` or
+  `glioblastoma`. Clinical cases are listed first, and the search shows 20
+  cases at most.
 - **Open a slide directly**, without the search:
   `http://localhost:5173/?slide=<slide ID or file name>`, for example
   <http://localhost:5173/?slide=S26-0001_A1_S1> or
