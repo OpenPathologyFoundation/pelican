@@ -23,14 +23,9 @@ including pathology whole slide images (WSI).
 ## Installation
 
 ``` bash
-# From the repository root
-pip install './utilities/server'
-
-# With common image format support
-pip install './utilities/server[common]'
-
-# With all format sources
-pip install './utilities/server[all]'
+# From the repository root: the library, two slide readers (OpenSlide,
+# tifffile) and the server, all from this checkout
+pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 ```
 
 ## Quick Start

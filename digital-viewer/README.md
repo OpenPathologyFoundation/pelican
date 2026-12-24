@@ -95,14 +95,14 @@ cd /path/to/large_image
 source .venv/bin/activate
 
 # Install the tile server (if not already installed)
-pip install -e './utilities/server[common,jwt,db]'
+pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 
 # Start the tile server
 large_image_server --image-dir /path/to/your/slides --port 8000
 
 # Or with uvicorn directly for development
 cd utilities/server
-uvicorn large_image_server:app --reload --host 0.0.0.0 --port 8000
+uvicorn large_image_server:create_app --factory --reload --host 0.0.0.0 --port 8000
 ```
 
 The tile server will be available at `http://localhost:8000`
@@ -437,11 +437,8 @@ npm run test:coverage
 source .venv/bin/activate
 cd utilities/server
 
-# Install test dependencies
-pip install -e ".[test]"
-
-# Run tests
-pytest tests/
+# Run tests (the override drops the coverage options in tox.ini)
+pytest tests/ --override-ini addopts=
 ```
 
 ---
