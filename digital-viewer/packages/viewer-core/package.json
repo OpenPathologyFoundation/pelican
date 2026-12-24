@@ -39,7 +39,7 @@
     "@sveltejs/package": "^2.3.0",
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
     "@types/openseadragon": "^3.0.10",
-    "svelte": "^5.55.7",
+    "svelte": "^5.56.0",
     "svelte-check": "^4.0.0",
     "tslib": "^2.8.0",
     "typescript": "^5.7.0",
@@ -47,7 +47,7 @@
     "vitest": "^4.1.11"
   },
   "peerDependencies": {
-    "svelte": "^5.55.7"
+    "svelte": "^5.56.0"
   },
   "keywords": [
     "pathology",

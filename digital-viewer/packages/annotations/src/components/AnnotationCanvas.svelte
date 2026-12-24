@@ -460,21 +460,19 @@
   });
 </script>
 
-<svelte:window on:keydown={handleKeyDown} />
+<svelte:window onkeydown={handleKeyDown} />
 
 <canvas
   bind:this={canvas}
   {width}
   {height}
-  class="annotation-canvas"
-  class:drawing={$drawingState.active}
-  class:select={$currentTool === 'select'}
-  on:mousedown={handleMouseDown}
-  on:mousemove={handleMouseMove}
-  on:mouseup={handleMouseUp}
-  on:click={handleClick}
-  on:dblclick={handleDoubleClick}
-/>
+  class={['annotation-canvas', { drawing: $drawingState.active, select: $currentTool === 'select' }]}
+  onmousedown={handleMouseDown}
+  onmousemove={handleMouseMove}
+  onmouseup={handleMouseUp}
+  onclick={handleClick}
+  ondblclick={handleDoubleClick}
+></canvas>
 
 <style>
   .annotation-canvas {

@@ -83,14 +83,12 @@
   let calibrationInfo = $derived(CALIBRATION_DISPLAY[$currentCalibrationState]);
 </script>
 
-<div class="measurement-toolbar" class:blocked={$isMeasurementBlocked} class:dx-mode={$diagnosticMode}>
+<div class={['measurement-toolbar', { blocked: $isMeasurementBlocked, 'dx-mode': $diagnosticMode }]}>
   <!-- Measurement Tools -->
   <div class="toolbar__tools">
     {#each MEASUREMENT_TOOLS as tool}
       <button
-        class="toolbar__btn"
-        class:active={$activeMeasurementTool === tool.type}
-        class:disabled={!$canMeasure}
+        class={['toolbar__btn', { active: $activeMeasurementTool === tool.type, disabled: !$canMeasure }]}
         onclick={() => selectTool(tool.type)}
         title={tool.label + (tool.shortcut ? ` (${tool.shortcut})` : '')}
         aria-label={tool.label}

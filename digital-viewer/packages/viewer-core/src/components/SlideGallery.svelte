@@ -131,12 +131,12 @@
         {#each partSlides as slide}
           <div
             class="slide-item-wrapper"
+            role="presentation"
             onmouseenter={(e) => handleMouseEnter(slide, e)}
             onmouseleave={handleMouseLeave}
           >
             <button
-              class="slide-item"
-              class:selected={$currentSlideId === slide.slideId}
+              class={['slide-item', { selected: $currentSlideId === slide.slideId }]}
               onclick={() => selectSlide(slide)}
             >
               <div class="slide-item__thumb">

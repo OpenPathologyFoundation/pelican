@@ -41,8 +41,7 @@
 
 {#if $slideMetadata}
   <div
-    class="calibration-badge"
-    class:compact
+    class={['calibration-badge', { compact }]}
     style="--badge-color: {calibrationInfo.color}"
     title="{calibrationInfo.label}{$currentMpp ? ` - ${formatMpp($currentMpp)} μm/px` : ''}"
   >

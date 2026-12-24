@@ -153,9 +153,7 @@
     <div class="case-search__dropdown">
       {#each displayItems as item, index}
         <button
-          class="case-search__item"
-          class:selected={index === selectedIndex}
-          class:current={item.caseId === currentCaseId}
+          class={['case-search__item', { selected: index === selectedIndex, current: item.caseId === currentCaseId }]}
           onmousedown={() => selectCase(item.caseId)}
         >
           <div class="case-search__item-main">

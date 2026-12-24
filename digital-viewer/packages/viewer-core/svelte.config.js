@@ -6,7 +6,7 @@ const config = {
   // leave the ? of an optional parameter behind (`function f(x?)`), which fails the build.
   preprocess: vitePreprocess({ script: true }),
   compilerOptions: {
-    runes: false,
+    runes: true,
   },
 };
 

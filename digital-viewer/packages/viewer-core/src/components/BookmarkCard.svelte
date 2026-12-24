@@ -82,8 +82,7 @@
 </script>
 
 <div
-  class="bookmark-card"
-  class:active={isActive}
+  class={['bookmark-card', { active: isActive }]}
   onclick={handleClick}
   onkeydown={(e) => e.key === 'Enter' && handleClick()}
   role="button"
