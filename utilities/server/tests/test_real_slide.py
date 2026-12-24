@@ -39,6 +39,10 @@ WIDTH, HEIGHT, TILE = 8192, 6144, 256
 THUMBNAIL_SIZE = [1024, 768]
 LABEL_SIZE = [400, 400]
 MACRO_SIZE = [1200, 400]
+# A second slide, written the way some Aperio files are (TCGA slides among
+# them): no label or macro, and every pyramid level but the first marked as a
+# reduced image, which is also how a label is marked.
+MARKED_LEVELS_ID = '2026/SYN-00002/SYN-00002_A1.svs'
 
 
 def square_color(col, row):
@@ -46,8 +50,12 @@ def square_color(col, row):
     return (32 * (col % 8), 32 * (row % 8), 160)
 
 
-def write_synthetic_svs(path, tifffile, np):
-    """Write the invented slide: three pyramid levels, a thumbnail, a label and a macro."""
+def write_synthetic_svs(path, tifffile, np, levels_marked_reduced=False):
+    """Write the invented slide: three pyramid levels, a thumbnail, a label and a macro.
+
+    With levels_marked_reduced, write no label or macro, and mark the two
+    smaller pyramid levels as reduced images.
+    """
     cols, rows = WIDTH // TILE, HEIGHT // TILE
     colors = np.array([[square_color(c, r) for c in range(cols)] for r in range(rows)],
                       dtype=np.uint8)
@@ -79,8 +87,11 @@ def write_synthetic_svs(path, tifffile, np):
                   **common)
         for factor in (4, 16):
             tif.write(downsampled(factor), tile=(TILE, TILE),
+                      subfiletype=1 if levels_marked_reduced else 0,
                       description=f'{head}\n{WIDTH}x{HEIGHT} -> '
                       f'{WIDTH // factor}x{HEIGHT // factor}{props}', **common)
+        if levels_marked_reduced:
+            return
         label = np.full((LABEL_SIZE[1], LABEL_SIZE[0], 3), 255, dtype=np.uint8)
         label[100:300, 100:300] = 0
         tif.write(label, subfiletype=1, description=f'{head}\nlabel 400x400', **common)
@@ -136,6 +147,12 @@ REQUESTS = {
     'histogram': f'/histogram/{SLIDE_ID}?bins=8',
     # A 1 x 1 region in fraction units was the whole slide; /pixel now reads one base pixel.
     'pixel_fraction_units': f'/pixel/{SLIDE_ID}?x=0.5&y=0.5&units=fraction',
+    # The slide whose pyramid levels are marked as reduced images.
+    'marked_levels_metadata': f'/metadata/{MARKED_LEVELS_ID}',
+    'marked_levels_list': f'/associated/{MARKED_LEVELS_ID}',
+    'marked_levels_label': f'/associated/{MARKED_LEVELS_ID}/label',
+    'marked_levels_thumbnail': f'/associated/{MARKED_LEVELS_ID}/thumbnail',
+    'marked_levels_tile': f'/tiles/{MARKED_LEVELS_ID}/0/0/0.png',
 }
 
 
@@ -162,6 +179,9 @@ def result(tmp_path_factory):
     slide = image_dir / SLIDE_ID
     slide.parent.mkdir(parents=True)
     write_synthetic_svs(slide, tifffile, np)
+    marked = image_dir / MARKED_LEVELS_ID
+    marked.parent.mkdir(parents=True)
+    write_synthetic_svs(marked, tifffile, np, levels_marked_reduced=True)
 
     spec = work / 'spec.json'
     spec.write_text(json.dumps({
@@ -258,6 +278,38 @@ class TestRoutesNoLongerHidden:
         r = responses['associated_missing_image']
         assert r['status'] == 404, r
         assert 'NOT-THERE.svs' in r['json']['detail']
+
+
+class TestPyramidLevelIsNotALabel:
+    """A pyramid level marked as a reduced image used to be listed as the slide's label.
+
+    The reader took any Aperio directory marked that way for a label, though a
+    label is stored in strips and a level in tiles. Such a slide then had a
+    "label" that was a copy of the slide a quarter of its size, or, when the
+    level was JPEG 2000, one that could not be decoded: /associated/{id}/label
+    answered 500.
+    """
+
+    def test_slide_is_served(self, responses):
+        r = responses['marked_levels_metadata']
+        assert r['status'] == 200, r
+        assert (r['json']['sizeX'], r['json']['sizeY'], r['json']['levels']) == (WIDTH, HEIGHT, 6)
+        assert responses['marked_levels_tile']['status'] == 200
+
+    def test_no_label_is_listed(self, responses):
+        r = responses['marked_levels_list']
+        assert r['status'] == 200, r
+        assert r['json'] == ['thumbnail']
+
+    def test_label_request_is_404(self, responses):
+        r = responses['marked_levels_label']
+        assert r['status'] == 404, r
+        assert 'label' in r['json']['detail']
+
+    def test_thumbnail_still_served(self, responses):
+        r = responses['marked_levels_thumbnail']
+        assert r['status'] == 200, r
+        assert r['image_size'] == THUMBNAIL_SIZE
 
 
 class TestOutputLimit:

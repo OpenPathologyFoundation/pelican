@@ -1,5 +1,6 @@
 """Metadata endpoints."""
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +11,8 @@ from ..models import ErrorResponse, ImageInfo, TileMetadata
 from ..source_manager import SourceManager, get_source_manager
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 # Registration order matters. Starlette tries routes in the order they are
 # registered and the first match wins, and an {image_id:path} parameter also
@@ -185,7 +188,25 @@ async def get_associated_image(
                 detail=f'Associated image "{name}" not found. Available: {available}',
             )
 
-        image_data, mime_type = source.getAssociatedImage(name)
+        # A file can list an image that cannot be decoded, and the library
+        # then raises whatever its decoder raised or returns nothing. Either
+        # way there is no image to send: answer 404 and say why, not 500.
+        try:
+            result = source.getAssociatedImage(name)
+        except (FileNotFoundError, TileSourceError):
+            raise
+        except Exception as e:
+            logger.warning(
+                'Associated image %r of %s could not be read: %s: %s',
+                name, image_id, type(e).__name__, e,
+            )
+            result = None
+        if not result:
+            raise HTTPException(
+                status_code=404,
+                detail=f'Associated image "{name}" is listed in the file but could not be read.',
+            )
+        image_data, mime_type = result
 
         return Response(
             content=image_data,

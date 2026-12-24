@@ -94,6 +94,30 @@ class TestFilesThatAreNotImages:
         assert mock_sm.get_source.call_args.args == ('dir/notes.txt/label',)
 
 
+class TestAssociatedImageThatCannotBeRead:
+    """A file can list an image that cannot be decoded. That used to answer 500."""
+
+    def test_decoder_error_is_404_with_a_reason(self, client, mock_source):
+        mock_source.getAssociatedImage.side_effect = OSError('cannot identify image file')
+        response = client.get('/associated/test-slide.svs/label')
+        assert response.status_code == 404
+        assert 'could not be read' in response.json()['detail']
+        assert 'label' in response.json()['detail']
+
+    def test_no_image_from_the_library_is_404(self, client, mock_source):
+        # The library returns None when its reader gave up on the image.
+        mock_source.getAssociatedImage.side_effect = None
+        mock_source.getAssociatedImage.return_value = None
+        response = client.get('/associated/test-slide.svs/label')
+        assert response.status_code == 404
+        assert 'could not be read' in response.json()['detail']
+
+    def test_readable_image_is_still_served(self, client):
+        response = client.get('/associated/test-slide.svs/label')
+        assert response.status_code == 200
+        assert response.headers['content-type'] == 'image/jpeg'
+
+
 class TestCacheHeaders:
     """Images may be of patients, so no shared cache may store them."""
 
