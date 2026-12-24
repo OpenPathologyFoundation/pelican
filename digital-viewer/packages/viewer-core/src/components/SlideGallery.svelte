@@ -9,6 +9,7 @@
 
   import { currentSlideId } from '../stores';
   import { getApiClient } from '../api-client';
+  import { authImage } from '../auth-image';
   import type { SlideInfo } from '../api-client';
 
   /** Props */
@@ -140,7 +141,7 @@
             >
               <div class="slide-item__thumb">
                 <img
-                  src={getThumbnailUrl(slide.slideId)}
+                  {@attach authImage(getThumbnailUrl(slide.slideId))}
                   alt=""
                   onerror={handleImageError}
                   loading="lazy"
@@ -184,7 +185,7 @@
       <span class="label-preview__slide-id">{hoverSlide.slideId}</span>
     </div>
     <img
-      src={getLabelUrl(hoverSlide.slideId)}
+      {@attach authImage(getLabelUrl(hoverSlide.slideId))}
       alt="Slide label for {hoverSlide.slideId}"
       class="label-preview__image"
       onerror={handleImageError}

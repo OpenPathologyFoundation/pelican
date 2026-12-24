@@ -140,6 +140,22 @@ class ServerSettings(BaseSettings):
         default=None,
         description='Expected JWT issuer claim (optional)',
     )
+    jwt_admin_claim: str = Field(
+        default='roles',
+        description='Token claim that lists the roles of the caller',
+    )
+    jwt_admin_roles: list[str] = Field(
+        default=['ADMIN'],
+        description='Roles that may use the administrative routes (/cache, /admin/ingest) '
+        'when JWT is enabled',
+    )
+
+    # Administrative routes (/cache, /admin/ingest)
+    admin_routes_enabled: bool = Field(
+        default=True,
+        description='Serve the administrative routes. Set to false on a server that only '
+        'serves the viewer: the routes are then not there at all (404)',
+    )
 
 
 # Global settings instance

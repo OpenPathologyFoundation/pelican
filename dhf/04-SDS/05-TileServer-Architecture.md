@@ -427,6 +427,17 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
 | Path Traversal | Validate image_id against allowlist; no filesystem path construction from user input | SC-018 |
 | Denial of Service | Rate limiting on tile requests | SC-021 |
 | Unauthorized Access | JWT validation on all endpoints | SC-001, SC-002 |
+| Unauthorized change of data | Administrative routes need an administrator role in the token; they can be switched off | SC-029 |
+
+**Which routes need what, with JWT enabled:**
+
+| Routes | Needs |
+|:-------|:------|
+| Slides: tiles, DeepZoom, metadata, regions, cases, worklist | A valid token |
+| Administrative: `/cache`, `/admin/ingest/*` | A valid token whose roles claim names an administrator role (default `ADMIN`). No token: 401. Token without the role: 403. The check runs before an upload is read |
+| `/health` | Nothing. Load balancers and container health checks call it |
+
+With JWT disabled no route asks for a token. `LARGE_IMAGE_SERVER_ADMIN_ROUTES_ENABLED=false` removes the administrative routes from a server that only serves the viewer.
 
 ### 5.2 Authentication Flow
 

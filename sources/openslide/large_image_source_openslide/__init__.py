@@ -428,7 +428,12 @@ class OpenslideFileTileSource(FileTileSource, metaclass=LruCacheMetaclass):
                         lens = ifd['tags'][tifftools.Tag.NDPI_SOURCELENS.value]['data'][0]
                         key = {-1: 'macro', -2: 'nonempty'}.get(lens)
                 elif vendor == 'aperio':
-                    if (ifd['tags'].get(tifftools.Tag.NewSubfileType.value) and
+                    # A label or macro is stored in strips.  A tiled directory
+                    # is a level of the pyramid, even when it is marked as a
+                    # reduced image; some files mark every level but the first
+                    # that way, and a level is not a label.
+                    if (tifftools.Tag.TileWidth.value not in ifd['tags'] and
+                            ifd['tags'].get(tifftools.Tag.NewSubfileType.value) and
                             ifd['tags'][tifftools.Tag.NewSubfileType.value]['data'][0] &
                             tifftools.Tag.NewSubfileType.bitfield.ReducedImage.value):
                         key = ('label' if ifd['tags'][
