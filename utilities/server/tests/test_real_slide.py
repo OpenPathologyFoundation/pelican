@@ -116,6 +116,12 @@ REQUESTS = {
     'associated_macro': f'/associated/{SLIDE_ID}/macro',
     'associated_unknown_name': f'/associated/{SLIDE_ID}/overview',
     'associated_missing_image': '/associated/2026/SYN-00001/NOT-THERE.svs',
+    # The slide whose pyramid levels are marked as reduced images.
+    'marked_levels_metadata': f'/metadata/{MARKED_LEVELS_ID}',
+    'marked_levels_list': f'/associated/{MARKED_LEVELS_ID}',
+    'marked_levels_label': f'/associated/{MARKED_LEVELS_ID}/label',
+    'marked_levels_thumbnail': f'/associated/{MARKED_LEVELS_ID}/thumbnail',
+    'marked_levels_tile': f'/tiles/{MARKED_LEVELS_ID}/0/0/0.png',
     # The output size limit, walked across its boundary.
     'region_at_limit': f'{REGION}&left=0&top=0&width={MAX_OUTPUT_DIM}&height=16&encoding=PNG',
     'region_over_limit': f'{REGION}&left=0&top=0&width={MAX_OUTPUT_DIM + 1}&height=16',
@@ -147,12 +153,6 @@ REQUESTS = {
     'histogram': f'/histogram/{SLIDE_ID}?bins=8',
     # A 1 x 1 region in fraction units was the whole slide; /pixel now reads one base pixel.
     'pixel_fraction_units': f'/pixel/{SLIDE_ID}?x=0.5&y=0.5&units=fraction',
-    # The slide whose pyramid levels are marked as reduced images.
-    'marked_levels_metadata': f'/metadata/{MARKED_LEVELS_ID}',
-    'marked_levels_list': f'/associated/{MARKED_LEVELS_ID}',
-    'marked_levels_label': f'/associated/{MARKED_LEVELS_ID}/label',
-    'marked_levels_thumbnail': f'/associated/{MARKED_LEVELS_ID}/thumbnail',
-    'marked_levels_tile': f'/tiles/{MARKED_LEVELS_ID}/0/0/0.png',
 }
 
 
