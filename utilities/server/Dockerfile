@@ -1,8 +1,8 @@
 # Large Image Server Dockerfile
 # SRS SYS-IMS-038: Docker deployment container
 #
-# Build:
-#   docker build -t large-image-server .
+# Build (VERSION is what the server then reports at /health and /docs):
+#   docker build --build-arg VERSION=0.1.0 -t large-image-server .
 #
 # Run:
 #   docker run -p 8000:8000 -v /path/to/slides:/images large-image-server
@@ -41,7 +41,12 @@ COPY large_image_server/ ./large_image_server/
 # Install the server with common image format support, JWT authentication
 # and the PostgreSQL driver for the case database
 # Use --no-cache-dir to reduce image size
-RUN pip install --no-cache-dir -e ".[common,jwt,db]"
+#
+# The version comes from the git tag, and there is no git history in this
+# build context to read it from: pass the release being built.
+ARG VERSION=0.0.0
+RUN SETUPTOOLS_SCM_PRETEND_VERSION_FOR_LARGE_IMAGE_SERVER=${VERSION} \
+    pip install --no-cache-dir -e ".[common,jwt,db]"
 
 # Create directory for images (mount point)
 RUN mkdir -p /images

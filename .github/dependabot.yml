@@ -27,6 +27,11 @@ updates:
     groups:
       viewer-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # svelte-check's TypeScript 7 support is experimental and fails on this
+      # project (pull request 28). Take this out when svelte-check supports it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   # The tile server (FastAPI, psycopg, PyJWT).
   - package-ecosystem: "pip"
     directory: "/utilities/server"
