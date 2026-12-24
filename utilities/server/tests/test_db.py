@@ -356,6 +356,55 @@ class TestListCases:
 
 
 # ---------------------------------------------------------------------------
+# search_cases()
+# ---------------------------------------------------------------------------
+
+class TestSearchCases:
+
+    @patch.object(db, '_get_case_diagnosis', return_value='Invasive ductal carcinoma')
+    @patch.object(db, '_fetchall')
+    def test_returns_formatted_cases(self, mock_fetch, mock_diag):
+        mock_fetch.return_value = [_make_case_row()]
+
+        cases = db.search_cases('oquuski')
+        assert [c['caseId'] for c in cases] == ['S26-0001']
+        assert cases[0]['patientName'] == 'Thisovau Oquuski'
+        assert cases[0]['diagnosis'] == 'Invasive ductal carcinoma'
+
+    @patch.object(db, '_get_case_diagnosis', return_value=None)
+    @patch.object(db, '_fetchall')
+    def test_looks_in_case_id_patient_name_and_diagnosis(self, mock_fetch, mock_diag):
+        mock_fetch.return_value = []
+        db.search_cases('carcinoma', limit=5)
+
+        sql, params = mock_fetch.call_args.args
+        assert 'c.case_id ILIKE %(pattern)s' in sql
+        assert 'pt.display_name ILIKE %(pattern)s' in sql
+        assert 'pt.given_name, pt.family_name' in sql
+        assert 'dp.final_diagnosis ILIKE %(pattern)s' in sql
+        assert params == {'pattern': '%carcinoma%', 'limit': 5}
+
+    @pytest.mark.parametrize(('query', 'pattern'), [
+        ('  S26-0001  ', '%S26-0001%'),
+        ('100%', '%100\\%%'),
+        ('A_1', '%A\\_1%'),
+        ('back\\slash', '%back\\\\slash%'),
+    ])
+    @patch.object(db, '_get_case_diagnosis', return_value=None)
+    @patch.object(db, '_fetchall')
+    def test_query_is_looked_for_as_written(self, mock_fetch, mock_diag, query, pattern):
+        mock_fetch.return_value = []
+        db.search_cases(query)
+        assert mock_fetch.call_args.args[1]['pattern'] == pattern
+
+    @pytest.mark.parametrize('query', ['', '   '])
+    @patch.object(db, '_fetchall')
+    def test_blank_query_finds_nothing(self, mock_fetch, query):
+        assert db.search_cases(query) == []
+        mock_fetch.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
 # get_case()
 # ---------------------------------------------------------------------------
 

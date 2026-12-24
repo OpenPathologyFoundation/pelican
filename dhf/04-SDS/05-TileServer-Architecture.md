@@ -123,12 +123,18 @@ app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins)
 - LRU cache keeps frequently-accessed sources open
 - Configurable cache size based on available memory
 
+**Cache key:**
+- One entry per (file, tile format). A `TileSource` encodes every tile in the format it was opened with; `getTile` takes no format of its own
+- Tile routes (XYZ, DeepZoom) ask for the source in the format of the request
+- Region, thumbnail and associated-image routes use the source in the default format and pass the output format with each call
+- `source_cache_size` counts entries, so a slide served in two tile formats takes two
+
 **Interface:**
 ```python
 class SourceManager:
-    def get_source(self, image_id: str) -> TileSource
-    def close_source(self, image_id: str) -> None
-    def clear_cache(self) -> None
+    def get_source(self, image_id: str, style=None, encoding: str | None = None) -> TileSource
+    def close_source(self, image_id: str) -> bool   # closes every format of the file
+    def clear_cache(self) -> int
 ```
 
 ### 3.3 XYZ Tile Router (MOD-TLS-003)
@@ -154,8 +160,8 @@ GET /tiles/{image_id}/{z}/{x}/{y}.{format}
 ```python
 @router.get("/tiles/{image_id}/{z}/{x}/{y}.{format}")
 async def get_tile(image_id: str, z: int, x: int, y: int, format: str = "png"):
-    source = source_manager.get_source(image_id)
-    tile = source.getTile(x, y, z, encoding=format.upper())
+    source = source_manager.get_source(image_id, encoding=format.upper())
+    tile = source.getTile(x, y, z)
     return Response(content=tile, media_type=f"image/{format}")
 ```
 
@@ -371,13 +377,13 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
       │                 │                 │                 │
       │ GET /tiles/x.svs/5/10/20.png     │                 │
       │────────────────▶│                 │                 │
-      │                 │ get_source("x.svs")               │
+      │                 │ get_source("x.svs", "PNG")        │
       │                 │────────────────▶│                 │
       │                 │                 │ [cache hit?]    │
       │                 │                 │────────────────▶│
       │                 │                 │ TileSource      │
       │                 │◀────────────────│                 │
-      │                 │ getTile(10, 20, 5, encoding='PNG')│
+      │                 │ getTile(10, 20, 5)                │
       │                 │────────────────────────────────────▶
       │                 │                 │     tile bytes  │
       │                 │◀────────────────────────────────────
@@ -421,6 +427,17 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
 | Path Traversal | Validate image_id against allowlist; no filesystem path construction from user input | SC-018 |
 | Denial of Service | Rate limiting on tile requests | SC-021 |
 | Unauthorized Access | JWT validation on all endpoints | SC-001, SC-002 |
+| Unauthorized change of data | Administrative routes need an administrator role in the token; they can be switched off | SC-029 |
+
+**Which routes need what, with JWT enabled:**
+
+| Routes | Needs |
+|:-------|:------|
+| Slides: tiles, DeepZoom, metadata, regions, cases, worklist | A valid token |
+| Administrative: `/cache`, `/admin/ingest/*` | A valid token whose roles claim names an administrator role (default `ADMIN`). No token: 401. Token without the role: 403. The check runs before an upload is read |
+| `/health` | Nothing. Load balancers and container health checks call it |
+
+With JWT disabled no route asks for a token. `LARGE_IMAGE_SERVER_ADMIN_ROUTES_ENABLED=false` removes the administrative routes from a server that only serves the viewer.
 
 ### 5.2 Authentication Flow
 

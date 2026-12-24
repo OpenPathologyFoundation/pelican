@@ -36,7 +36,9 @@ setup(
         f'large-image{limit_version}',
         'dask[array]',
         'tifffile[all]',
-        'zarr',
+        # zarr 3.5.0 asks the store for byte ranges, which tifffile's zarr store
+        # refuses (NotImplementedError); OME-TIFF files then fail to open.
+        'zarr<3.5',
     ],
     keywords='large_image, tile source',
     packages=find_packages(exclude=['test', 'test.*']),

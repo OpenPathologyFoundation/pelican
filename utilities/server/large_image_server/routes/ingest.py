@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import APIRouter, Form, HTTPException, Query, UploadFile
 
 from .. import db
+from ..auth import ADMIN_RESPONSES, AdminRoute
 from ..config import get_settings
 import hmac as hmac_mod
 
@@ -20,7 +21,14 @@ from ..hmac_util import compute_file_hmac, verify_file_hmac
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix='/admin/ingest', tags=['Ingestion'])
+# Every route here needs an administrator token when JWT is enabled: see
+# auth.AdminRoute. The check runs before an upload is read.
+router = APIRouter(
+    prefix='/admin/ingest',
+    tags=['Ingestion'],
+    route_class=AdminRoute,
+    responses=ADMIN_RESPONSES,
+)
 
 _CASE_ID_RE = re.compile(r'^[A-Za-z]+(\d{2})-\d+$')
 _EDU_CASE_ID_RE = re.compile(r'^EDU(\d{2})-\d{5}$')

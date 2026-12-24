@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from large_image_server.config import configure_settings
+from large_image_server.config import configure_settings, get_settings
 from large_image_server.source_manager import SourceManager
 
 
@@ -240,6 +240,94 @@ class TestSourceCache:
         closed = sm.close_source('test-slide.svs')
         assert closed is True
         assert sm.cache_info()['cached_sources'] == 0
+
+
+class TestSourceCachePerTileFormat:
+    """A source encodes its tiles in the format it was opened with.
+
+    The cache used to be keyed by the file alone, so the first request to a
+    slide fixed the format of every later tile from it.
+    """
+
+    @staticmethod
+    def _open_one_source_per_call(mock_li):
+        mock_li.open.side_effect = lambda path, **kwargs: MagicMock(encoding=kwargs['encoding'])
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_each_tile_format_gets_its_own_source(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        tiff = sm.get_source('test-slide.svs', encoding='TIFF')
+        jpeg = sm.get_source('test-slide.svs', encoding='JPEG')
+        png = sm.get_source('test-slide.svs', encoding='PNG')
+
+        assert (tiff.encoding, jpeg.encoding, png.encoding) == ('TIFF', 'JPEG', 'PNG')
+        assert mock_li.open.call_count == 3
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_a_format_is_opened_once(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        first = sm.get_source('test-slide.svs', encoding='PNG')
+        sm.get_source('test-slide.svs', encoding='JPEG')
+
+        assert sm.get_source('test-slide.svs', encoding='PNG') is first
+        assert mock_li.open.call_count == 2
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_no_format_means_the_default_format(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+        default = get_settings().default_encoding
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        source = sm.get_source('test-slide.svs')
+
+        assert source.encoding == default
+        assert sm.get_source('test-slide.svs', encoding=default) is source
+        assert mock_li.open.call_count == 1
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_close_source_closes_every_format(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        sm.get_source('test-slide.svs', encoding='JPEG')
+        sm.get_source('test-slide.svs', encoding='PNG')
+
+        assert sm.close_source('test-slide.svs') is True
+        assert sm.cache_info()['cached_sources'] == 0
+        assert sm.close_source('test-slide.svs') is False
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_cache_info_lists_a_file_once_and_each_format(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+        path = str((tmp_image_dir / 'test-slide.svs').resolve())
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        sm.get_source('test-slide.svs', encoding='JPEG')
+        sm.get_source('test-slide.svs', encoding='PNG')
+        info = sm.cache_info()
+
+        assert info['cached_sources'] == 2
+        assert info['sources'] == [path]
+        assert info['entries'] == [
+            {'path': path, 'encoding': 'JPEG'},
+            {'path': path, 'encoding': 'PNG'},
+        ]
+
+    @patch('large_image_server.source_manager.large_image')
+    def test_source_opened_with_other_arguments_is_not_cached(self, mock_li, tmp_image_dir):
+        self._open_one_source_per_call(mock_li)
+
+        sm = SourceManager(image_dir=tmp_image_dir)
+        plain = sm.get_source('test-slide.svs')
+        other = sm.get_source('test-slide.svs', tiffCompression='lzw')
+
+        assert other is not plain
+        assert sm.cache_info()['cached_sources'] == 1
+        assert sm.get_source('test-slide.svs') is plain
 
 
 class TestSourceManagerConcurrency:

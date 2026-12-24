@@ -114,11 +114,9 @@ async def get_thumbnail(
 
     try:
         parsed_style = parse_style(style)
-        source = source_manager.get_source(
-            image_id,
-            style=parsed_style,
-            encoding=encoding_upper,
-        )
+        # The format goes to the call below, not to the source: see
+        # SourceManager.get_source.
+        source = source_manager.get_source(image_id, style=parsed_style)
 
         image_data, actual_mime = source.getThumbnail(
             width=width,
@@ -226,11 +224,9 @@ async def get_region(
 
     try:
         parsed_style = parse_style(style)
-        source = source_manager.get_source(
-            image_id,
-            style=parsed_style,
-            encoding=encoding_upper,
-        )
+        # The format goes to the call below, not to the source: see
+        # SourceManager.get_source.
+        source = source_manager.get_source(image_id, style=parsed_style)
 
         # Build region specification
         region = {'left': left, 'top': top, 'units': units}

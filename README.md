@@ -89,8 +89,8 @@ other systems.
 # Core library with common image format support
 pip install 'large-image[common]'
 
-# With tile server from this repository
-pip install './utilities/server[common]'
+# Tile server from this repository checkout (run from the repository root)
+pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 
 # All formats (Linux only, requires additional system libraries)
 pip install 'large-image[all]' --find-links https://girder.github.io/large_image_wheels
@@ -142,9 +142,10 @@ Install with common tile sources (works on Linux, macOS, Windows):
 
     pip install 'large-image[common]'
 
-Install the FastAPI tile server from this repository checkout:
+Install the FastAPI tile server from this repository checkout (run from the
+repository root):
 
-    pip install './utilities/server[common]'
+    pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 
 Install all tile sources on Linux:
 
@@ -231,11 +232,9 @@ package.
 ### Installation
 
 ``` bash
-# From the repository root
-pip install './utilities/server[common]'
-
-# Or editable for local development
-pip install -e 'utilities/server[common]'
+# From the repository root: the library, two slide readers (OpenSlide,
+# tifffile) and the server, all from this checkout
+pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 ```
 
 ### Running
@@ -249,7 +248,7 @@ large_image_server --image-dir /path/to/slides --cache-backend redis
 
 # Development mode with auto-reload
 cd utilities/server
-uvicorn large_image_server:app --reload --port 8000
+uvicorn large_image_server:create_app --factory --reload --port 8000
 ```
 
 ### API Endpoints
@@ -345,33 +344,26 @@ Setting up a development environment:
     python3 -m venv .venv
     source .venv/bin/activate
 
-    # Install the core library in editable mode.
+    # Install the core library, the slide readers and the FastAPI tile
+    # server from this checkout, all editable, in one command.
     # NOTE: always single-quote extras specifiers — zsh (the default on
-    # macOS) treats unquoted `[common]` as a glob character class and
+    # macOS) treats unquoted `[jwt,db,test]` as a glob character class and
     # errors out with "zsh: no matches found".
-    pip install -e '.[common]'
-
-    # Install the FastAPI tile server (editable). Do NOT use `[all]` —
-    # it transitively installs python-javabridge, which fails to build
-    # unless a full JDK is on PATH with JAVA_HOME set. The extras below
-    # cover every runtime feature used by the Starling orchestrator
-    # (common tile sources + JWT auth + Postgres case routing):
-    pip install -e 'utilities/server[common,jwt,db]'
+    #
+    # Do NOT use the `[common]` or `[all]` extras here: they take the slide
+    # readers from PyPI, which need a released `large-image` and so cannot
+    # be installed next to this checkout (pip stops with
+    # "ResolutionImpossible"); `[all]` also builds python-javabridge, which
+    # needs a full JDK. The readers below (OpenSlide for SVS/NDPI/MRXS,
+    # tifffile for OME-TIFF) plus JWT auth and Postgres case routing cover
+    # what the Starling orchestrator uses:
+    pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 
     # (Optional) Converter utility — only needed for offline pyramid
     # generation, not for running the live tile server.
-    pip install -e 'utilities/converter[all]'
+    pip install -e sources/tiff -e utilities/converter
 
-> **If you really need `[all]`** (for bioformats / javabridge support),
-> install a full JDK first and export `JAVA_HOME`:
-> ```bash
-> export JAVA_HOME=$(/usr/libexec/java_home)   # macOS
-> pip install -e 'utilities/server[all]'
-> ```
-> Without `JAVA_HOME`, pip fails with `Exception: JVM not found` while
-> trying to build `python-javabridge`.
-
-> **Note on the console script.** `pip install -e utilities/server[…]`
+> **Note on the console script.** `pip install -e 'utilities/server[…]'`
 > installs a `large_image_server` entry point into `.venv/bin/`. Make
 > sure your venv is activated before invoking it, or call it by absolute
 > path: `./.venv/bin/large_image_server --help`. If a previous global
@@ -388,10 +380,10 @@ Running tests:
     # Python tests
     pytest test/
 
-    # Server tests
+    # Server tests (the override drops the coverage options in tox.ini,
+    # whose plugin is not installed)
     cd utilities/server
-    pip install -e '.[test]'
-    pytest tests/
+    pytest tests/ --override-ini addopts=
 
     # Digital viewer tests
     cd digital-viewer

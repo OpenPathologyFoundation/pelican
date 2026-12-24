@@ -117,6 +117,73 @@ export function createDZITileSource(
   return `${config.tileServerUrl}/deepzoom/${encodeURIComponent(slideId)}.dzi${frameParam}`;
 }
 
+/** What a DeepZoom descriptor (.dzi) says, as the options OpenSeadragon.DziTileSource takes. */
+export interface DziDescriptor {
+  width: number;
+  height: number;
+  tileSize: number;
+  tileOverlap: number;
+  /** Address of the folder of tiles, ending in a slash */
+  tilesUrl: string;
+  /** Extension of the tile files, e.g. "jpeg" */
+  fileFormat: string;
+  /** Query string of the descriptor's address ("?frame=2" or ""), added to every tile address */
+  queryParams: string;
+}
+
+/** Whether a tile source is the address of a DeepZoom descriptor */
+export function isDziUrl(tileSource: unknown): tileSource is string {
+  return typeof tileSource === 'string' && /\.dzi(\?.*)?$/.test(tileSource);
+}
+
+/**
+ * Fetch a DeepZoom descriptor and read it (SRS SYS-INT-002).
+ *
+ * OpenSeadragon fetches the descriptor itself when it is given the address,
+ * but version 5 sends that request without the viewer's ajaxHeaders. A tile
+ * server with sign-in on then answers 401 and no slide opens. The viewer
+ * fetches the descriptor here, with the token, and gives OpenSeadragon the
+ * result: new OpenSeadragon.DziTileSource(descriptor).
+ *
+ * The tile addresses are the ones OpenSeadragon derives from a descriptor
+ * address: "x.dzi?query" has its tiles at "x_files/{level}/{col}_{row}.{format}?query".
+ */
+export async function fetchDziDescriptor(
+  url: string,
+  accessToken?: string | null
+): Promise<DziDescriptor> {
+  const headers: HeadersInit = {};
+  if (accessToken) {
+    headers['Authorization'] = `Bearer ${accessToken}`;
+  }
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    throw new Error(`Failed to load slide descriptor: HTTP ${response.status}`);
+  }
+
+  const doc = new DOMParser().parseFromString(await response.text(), 'application/xml');
+  const image = doc.documentElement;
+  const size = image?.getElementsByTagName('Size')[0];
+  const width = Number(size?.getAttribute('Width'));
+  const height = Number(size?.getAttribute('Height'));
+  const tileSize = Number(image?.getAttribute('TileSize'));
+  if (image?.localName !== 'Image' || !(width > 0) || !(height > 0) || !(tileSize > 0)) {
+    throw new Error('Failed to load slide descriptor: not a DeepZoom image');
+  }
+
+  const queryStart = url.indexOf('?');
+  const address = queryStart === -1 ? url : url.slice(0, queryStart);
+  return {
+    width,
+    height,
+    tileSize,
+    tileOverlap: Number(image.getAttribute('Overlap')) || 0,
+    tilesUrl: address.replace(/\.dzi$/, '_files/'),
+    fileFormat: image.getAttribute('Format') || 'jpeg',
+    queryParams: queryStart === -1 ? '' : url.slice(queryStart),
+  };
+}
+
 /** Create XYZ tile source */
 export function createXYZTileSource(
   config: ViewerConfig,

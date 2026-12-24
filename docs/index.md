@@ -205,7 +205,7 @@ large_image_server --image-dir /path/to/slides --cache-backend redis
 
 # Development mode with auto-reload
 cd utilities/server
-uvicorn large_image_server:app --reload --port 8000
+uvicorn large_image_server:create_app --factory --reload --port 8000
 ```
 
 ### API Endpoints
@@ -302,9 +302,7 @@ Setting up a development environment:
     source .venv/bin/activate
 
     # Install in development mode
-    pip install -e '.[common]'
-    pip install -e 'utilities/server[common,jwt,db]'
-    pip install -e 'utilities/converter[all]'
+    pip install -e . -e sources/openslide -e sources/tifffile -e 'utilities/server[jwt,db,test]'
 
 Running tests:
 
@@ -313,8 +311,7 @@ Running tests:
 
     # Server tests
     cd utilities/server
-    pip install -e '.[test]'
-    pytest tests/
+    pytest tests/ --override-ini addopts=
 
     # Digital viewer tests
     cd digital-viewer

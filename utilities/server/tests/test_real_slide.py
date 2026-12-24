@@ -39,6 +39,10 @@ WIDTH, HEIGHT, TILE = 8192, 6144, 256
 THUMBNAIL_SIZE = [1024, 768]
 LABEL_SIZE = [400, 400]
 MACRO_SIZE = [1200, 400]
+# A second slide, written the way some Aperio files are (TCGA slides among
+# them): no label or macro, and every pyramid level but the first marked as a
+# reduced image, which is also how a label is marked.
+MARKED_LEVELS_ID = '2026/SYN-00002/SYN-00002_A1.svs'
 
 
 def square_color(col, row):
@@ -46,8 +50,12 @@ def square_color(col, row):
     return (32 * (col % 8), 32 * (row % 8), 160)
 
 
-def write_synthetic_svs(path, tifffile, np):
-    """Write the invented slide: three pyramid levels, a thumbnail, a label and a macro."""
+def write_synthetic_svs(path, tifffile, np, levels_marked_reduced=False):
+    """Write the invented slide: three pyramid levels, a thumbnail, a label and a macro.
+
+    With levels_marked_reduced, write no label or macro, and mark the two
+    smaller pyramid levels as reduced images.
+    """
     cols, rows = WIDTH // TILE, HEIGHT // TILE
     colors = np.array([[square_color(c, r) for c in range(cols)] for r in range(rows)],
                       dtype=np.uint8)
@@ -79,8 +87,11 @@ def write_synthetic_svs(path, tifffile, np):
                   **common)
         for factor in (4, 16):
             tif.write(downsampled(factor), tile=(TILE, TILE),
+                      subfiletype=1 if levels_marked_reduced else 0,
                       description=f'{head}\n{WIDTH}x{HEIGHT} -> '
                       f'{WIDTH // factor}x{HEIGHT // factor}{props}', **common)
+        if levels_marked_reduced:
+            return
         label = np.full((LABEL_SIZE[1], LABEL_SIZE[0], 3), 255, dtype=np.uint8)
         label[100:300, 100:300] = 0
         tif.write(label, subfiletype=1, description=f'{head}\nlabel 400x400', **common)
@@ -105,6 +116,12 @@ REQUESTS = {
     'associated_macro': f'/associated/{SLIDE_ID}/macro',
     'associated_unknown_name': f'/associated/{SLIDE_ID}/overview',
     'associated_missing_image': '/associated/2026/SYN-00001/NOT-THERE.svs',
+    # The slide whose pyramid levels are marked as reduced images.
+    'marked_levels_metadata': f'/metadata/{MARKED_LEVELS_ID}',
+    'marked_levels_list': f'/associated/{MARKED_LEVELS_ID}',
+    'marked_levels_label': f'/associated/{MARKED_LEVELS_ID}/label',
+    'marked_levels_thumbnail': f'/associated/{MARKED_LEVELS_ID}/thumbnail',
+    'marked_levels_tile': f'/tiles/{MARKED_LEVELS_ID}/0/0/0.png',
     # The output size limit, walked across its boundary.
     'region_at_limit': f'{REGION}&left=0&top=0&width={MAX_OUTPUT_DIM}&height=16&encoding=PNG',
     'region_over_limit': f'{REGION}&left=0&top=0&width={MAX_OUTPUT_DIM + 1}&height=16',
@@ -136,6 +153,24 @@ REQUESTS = {
     'histogram': f'/histogram/{SLIDE_ID}?bins=8',
     # A 1 x 1 region in fraction units was the whole slide; /pixel now reads one base pixel.
     'pixel_fraction_units': f'/pixel/{SLIDE_ID}?x=0.5&y=0.5&units=fraction',
+    # Tiles in each format, asked for after PNG regions (above) and a TIFF
+    # region have already opened the slide. Requests are sent in this order.
+    'region_tiff': f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=TIFF',
+    'tile_jpeg': f'/tiles/{SLIDE_ID}/0/0/0.jpeg',
+    'tile_png': f'/tiles/{SLIDE_ID}/0/0/0.png',
+    'tile_tiff': f'/tiles/{SLIDE_ID}/0/0/0.tiff',
+    'tile_jpeg_again': f'/tiles/{SLIDE_ID}/0/0/0.jpeg',
+    'tile_query_jpeg': f'/tiles/{SLIDE_ID}/tile?z=0&x=0&y=0&encoding=JPEG',
+    'deepzoom_jpeg': f'/deepzoom/{SLIDE_ID}_files/13/0_0.jpeg',
+    'deepzoom_png': f'/deepzoom/{SLIDE_ID}_files/13/0_0.png',
+    'deepzoom_jpeg_encoded': f'/deepzoom/{ENCODED_ID}_files/13/0_0.jpeg',
+    'region_png_after_tiles': (
+        f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=PNG'
+    ),
+    'region_jpeg_after_tiles': (
+        f'{REGION}&left=1024&top=1024&width=256&height=256&encoding=JPEG'
+    ),
+    'thumbnail_png_after_tiles': f'/thumbnail/{SLIDE_ID}?width=256&height=256&encoding=PNG',
 }
 
 
@@ -162,6 +197,9 @@ def result(tmp_path_factory):
     slide = image_dir / SLIDE_ID
     slide.parent.mkdir(parents=True)
     write_synthetic_svs(slide, tifffile, np)
+    marked = image_dir / MARKED_LEVELS_ID
+    marked.parent.mkdir(parents=True)
+    write_synthetic_svs(marked, tifffile, np, levels_marked_reduced=True)
 
     spec = work / 'spec.json'
     spec.write_text(json.dumps({
@@ -260,6 +298,38 @@ class TestRoutesNoLongerHidden:
         assert 'NOT-THERE.svs' in r['json']['detail']
 
 
+class TestPyramidLevelIsNotALabel:
+    """A pyramid level marked as a reduced image used to be listed as the slide's label.
+
+    The reader took any Aperio directory marked that way for a label, though a
+    label is stored in strips and a level in tiles. Such a slide then had a
+    "label" that was a copy of the slide a quarter of its size, or, when the
+    level was JPEG 2000, one that could not be decoded: /associated/{id}/label
+    answered 500.
+    """
+
+    def test_slide_is_served(self, responses):
+        r = responses['marked_levels_metadata']
+        assert r['status'] == 200, r
+        assert (r['json']['sizeX'], r['json']['sizeY'], r['json']['levels']) == (WIDTH, HEIGHT, 6)
+        assert responses['marked_levels_tile']['status'] == 200
+
+    def test_no_label_is_listed(self, responses):
+        r = responses['marked_levels_list']
+        assert r['status'] == 200, r
+        assert r['json'] == ['thumbnail']
+
+    def test_label_request_is_404(self, responses):
+        r = responses['marked_levels_label']
+        assert r['status'] == 404, r
+        assert 'label' in r['json']['detail']
+
+    def test_thumbnail_still_served(self, responses):
+        r = responses['marked_levels_thumbnail']
+        assert r['status'] == 200, r
+        assert r['image_size'] == THUMBNAIL_SIZE
+
+
 class TestOutputLimit:
     """A region or thumbnail computed from the slide is at most MAX_OUTPUT_DIM on either side.
 
@@ -319,6 +389,49 @@ class TestOutputLimit:
 
     def test_pixel_outside_the_slide_is_404(self, responses):
         assert responses['pixel_outside']['status'] == 404
+
+
+class TestFormatIsPerRequest:
+    """The first request to a slide used to fix the format of all its later tiles.
+
+    The cache of open slides was keyed by the file alone, and a slide is opened
+    in one tile format. After a PNG or TIFF request had opened a slide, the
+    viewer's .jpeg tiles came back as PNG or TIFF bytes labelled image/jpeg,
+    which a browser does not display. By the time these tiles are asked for,
+    PNG and TIFF regions have opened the slide.
+    """
+
+    @pytest.mark.parametrize(('name', 'image_format', 'content_type'), [
+        ('tile_jpeg', 'JPEG', 'image/jpeg'),
+        ('tile_png', 'PNG', 'image/png'),
+        ('tile_tiff', 'TIFF', 'image/tiff'),
+        ('tile_jpeg_again', 'JPEG', 'image/jpeg'),
+        ('tile_query_jpeg', 'JPEG', 'image/jpeg'),
+        ('deepzoom_jpeg', 'JPEG', 'image/jpeg'),
+        ('deepzoom_png', 'PNG', 'image/png'),
+        ('deepzoom_jpeg_encoded', 'JPEG', 'image/jpeg'),
+    ])
+    def test_tile_is_in_the_format_asked_for(self, responses, name, image_format, content_type):
+        r = responses[name]
+        assert r['status'] == 200, r
+        assert r['content_type'] == content_type
+        assert r['image_format'] == image_format, r
+
+    @pytest.mark.parametrize(('name', 'image_format'), [
+        ('region_tiff', 'TIFF'),
+        ('region_png_after_tiles', 'PNG'),
+        ('region_jpeg_after_tiles', 'JPEG'),
+        ('thumbnail_png_after_tiles', 'PNG'),
+    ])
+    def test_region_is_in_the_format_asked_for(self, responses, name, image_format):
+        r = responses[name]
+        assert r['status'] == 200, r
+        assert r['image_format'] == image_format, r
+
+    @pytest.mark.parametrize('name', ['region_tiff', 'region_png_after_tiles'])
+    def test_lossless_region_has_the_slide_pixels(self, responses, name):
+        # Pixels from base level at (1024, 1024): the square at column 4, row 4.
+        assert tuple(responses[name]['pixel_0_0']) == square_color(4, 4)
 
 
 @pytest.mark.parametrize('name', [n for n in REQUESTS if n.startswith('bad_')])

@@ -92,7 +92,7 @@ def _fetchone(sql: str, params: tuple = ()) -> dict[str, Any] | None:
             return dict(zip(cols, row))
 
 
-def _fetchall(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
+def _fetchall(sql: str, params: tuple | dict[str, Any] = ()) -> list[dict[str, Any]]:
     pool = _get_pool()
     if pool is None:
         return []
@@ -610,8 +610,26 @@ def get_worklist_cases(
     return cases
 
 
+def _like_pattern(text: str) -> str:
+    """A LIKE pattern that finds ``text`` anywhere in a value.
+
+    The characters LIKE gives a meaning to (``%``, ``_`` and the escape
+    character ``\\``) are escaped, so that they are looked for as written.
+    """
+    escaped = text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return f'%{escaped}%'
+
+
 def search_cases(query: str, limit: int = 20) -> list[dict[str, Any]]:
-    """Search cases by case_id (case-insensitive substring match)."""
+    """Search clinical cases by case ID, patient name or diagnosis.
+
+    A case is found when the query occurs, in any letter case, in its case
+    ID, in the name of its patient, or in the final diagnosis of one of its
+    parts.
+    """
+    query = query.strip()
+    if not query:
+        return []
     rows = _fetchall(
         """
         SELECT c.case_id,
@@ -630,12 +648,20 @@ def search_cases(query: str, limit: int = 20) -> list[dict[str, Any]]:
           LEFT JOIN wsi.parts  p ON p.case_id = c.id
           LEFT JOIN wsi.blocks b ON b.part_id = p.id
           LEFT JOIN wsi.slides s ON s.block_id = b.id
-         WHERE c.case_id ILIKE '%%' || %s || '%%'
+         WHERE c.case_id ILIKE %(pattern)s ESCAPE '\\'
+            OR pt.display_name ILIKE %(pattern)s ESCAPE '\\'
+            OR concat_ws(' ', pt.given_name, pt.family_name) ILIKE %(pattern)s ESCAPE '\\'
+            OR EXISTS (
+                   SELECT 1
+                     FROM wsi.parts dp
+                    WHERE dp.case_id = c.id
+                      AND dp.final_diagnosis ILIKE %(pattern)s ESCAPE '\\'
+               )
          GROUP BY c.id, pt.mrn, pt.display_name, pt.dob, pt.sex
          ORDER BY c.case_id
-         LIMIT %s
+         LIMIT %(limit)s
         """,
-        (query, limit),
+        {'pattern': _like_pattern(query), 'limit': limit},
     )
 
     result = []

@@ -130,7 +130,9 @@ export type {
 export { currentFrameIndex } from './stores';
 
 // Tile Source
-export { TileSourceFactory, fetchSlideMetadata } from './tile-source';
+export { TileSourceFactory, fetchSlideMetadata, fetchDziDescriptor, isDziUrl } from './tile-source';
+export type { DziDescriptor } from './tile-source';
+export { authImage, fetchImageObjectUrl } from './auth-image';
 
 // API Client
 export {

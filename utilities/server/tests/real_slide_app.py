@@ -27,6 +27,8 @@ def summarize(response):
         from PIL import Image
 
         with Image.open(io.BytesIO(response.content)) as image:
+            # What the bytes are, whatever the content type says they are.
+            summary['image_format'] = image.format
             summary['image_size'] = list(image.size)
             summary['pixel_0_0'] = list(image.convert('RGB').getpixel((0, 0)))
     else:

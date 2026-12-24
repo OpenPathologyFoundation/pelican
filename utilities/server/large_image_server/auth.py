@@ -6,9 +6,11 @@ When enabled, all tile-serving endpoints require a valid JWT token.
 Per SRS SYS-IMS-036: JWT authentication middleware for access control.
 """
 
-from typing import Annotated
+from collections.abc import Callable, Coroutine, Iterable
+from typing import Annotated, Any
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 # Optional jwt import - only required if JWT is enabled
@@ -183,3 +185,73 @@ def get_current_user(payload: JWTPayload) -> dict | None:
 
 # Dependency for getting current user
 CurrentUser = Annotated[dict | None, Depends(get_current_user)]
+
+
+# How the administrative routes answer a caller they refuse (for the API docs).
+ADMIN_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {'description': 'JWT is enabled and the token is missing, expired or invalid'},
+    403: {'description': 'The token is valid but names no administrator role'},
+}
+
+
+def token_grants_admin(payload: dict | None, claim: str, admin_roles: Iterable[str]) -> bool:
+    """Whether a decoded token names one of the administrator roles.
+
+    The claim holds a list of role names (as tokens from Starling do) or one
+    string of names separated by spaces or commas.
+    """
+    granted = (payload or {}).get(claim)
+    if isinstance(granted, str):
+        granted = granted.replace(',', ' ').split()
+    if not isinstance(granted, (list, tuple, set, frozenset)):
+        return False
+    return bool({str(role) for role in granted} & set(admin_roles))
+
+
+async def require_admin(request: Request) -> dict | None:
+    """Check a request to an administrative route (/cache, /admin/ingest).
+
+    These routes change the server or its data: they clear the cache of open
+    slides, list file paths, write slide files and insert database records.
+
+    - JWT disabled: no check, as for every other route.
+    - JWT enabled: the request needs a valid token (401 otherwise) whose roles
+      claim names an administrator role (403 otherwise). A token that lets a
+      reader view slides is not enough.
+
+    The result is the decoded token, or None when JWT is disabled.
+    """
+    from .config import get_settings
+
+    # None when JWT is disabled; raises 401 for a missing or invalid token.
+    payload = await jwt_bearer(request)
+    settings = get_settings()
+    if not settings.jwt_enabled:
+        return None
+    if not token_grants_admin(payload, settings.jwt_admin_claim, settings.jwt_admin_roles):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='This route needs a token with an administrator role',
+        )
+    return payload
+
+
+class AdminRoute(APIRoute):
+    """A route that runs require_admin before anything else.
+
+    A FastAPI dependency runs after the request body has been read and parsed.
+    On the upload routes that would mean receiving a whole slide file from a
+    caller who is then refused. This check runs before the body is read.
+
+    Use it as the route_class of a router: APIRouter(route_class=AdminRoute).
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        """Wrap the route's handler with the administrator check."""
+        handler = super().get_route_handler()
+
+        async def checked(request: Request) -> Response:
+            await require_admin(request)
+            return await handler(request)
+
+        return checked

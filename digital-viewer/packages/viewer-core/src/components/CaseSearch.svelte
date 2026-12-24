@@ -22,7 +22,7 @@
   let {
     oncaseselect,
     currentCaseId = null,
-    placeholder = 'Search by case ID...',
+    placeholder = 'Search by case ID, patient name or diagnosis...',
   }: Props = $props();
 
   const client = getApiClient();

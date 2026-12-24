@@ -23,13 +23,13 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 logger = logging.getLogger(__name__)
 
-from .auth import CurrentUser, JWTPayload, jwt_bearer
+from .auth import ADMIN_RESPONSES, AdminRoute, CurrentUser, JWTPayload, jwt_bearer, require_admin
 from .config import ServerSettings, configure_settings, get_settings
 from .models import HealthResponse
 from .routes import api_router
@@ -47,6 +47,8 @@ __all__ = [
     'jwt_bearer',
     'JWTPayload',
     'CurrentUser',
+    'require_admin',
+    'AdminRoute',
 ]
 
 # Version from setuptools_scm
@@ -99,17 +101,7 @@ def create_app(
     except Exception:
         pass
 
-    # Security warnings
-    if not settings.jwt_enabled:
-        logger.warning(
-            'JWT authentication is DISABLED — all tile endpoints are unauthenticated. '
-            'Set LARGE_IMAGE_SERVER_JWT_ENABLED=true for any non-local deployment.'
-        )
-    if settings.cors_origins == ['*']:
-        logger.warning(
-            'CORS allows all origins (*). '
-            'Set LARGE_IMAGE_SERVER_CORS_ORIGINS to restrict in production.'
-        )
+    _log_security_warnings(settings)
 
     # Create FastAPI app
     app = FastAPI(
@@ -134,8 +126,13 @@ def create_app(
     # Include API routes
     app.include_router(api_router, prefix=settings.api_prefix)
 
-    # Include admin routes (not behind JWT — admin auth handled separately)
-    app.include_router(ingest_router)
+    # Administrative routes: ingestion and the cache of open slides. With JWT
+    # enabled they need a token with an administrator role (auth.AdminRoute);
+    # a reader's token is not enough. A server that only serves the viewer
+    # can leave them out altogether.
+    if settings.admin_routes_enabled:
+        app.include_router(ingest_router)
+        app.include_router(_cache_router())
 
     # Health check endpoint
     @app.get('/health', response_model=HealthResponse, tags=['Health'])
@@ -149,20 +146,6 @@ def create_app(
             'sources_loaded': cache_info['cached_sources'],
         }
 
-    # Cache management endpoints
-    @app.delete('/cache', tags=['Cache'])
-    async def clear_cache() -> dict:
-        """Clear all cached tile sources."""
-        source_manager = get_source_manager()
-        count = source_manager.clear_cache()
-        return {'cleared': count}
-
-    @app.get('/cache', tags=['Cache'])
-    async def cache_info() -> dict:
-        """Get cache information."""
-        source_manager = get_source_manager()
-        return source_manager.cache_info()
-
     # Root endpoint with viewer example
     @app.get('/', response_class=HTMLResponse, include_in_schema=False)
     async def root() -> str:
@@ -170,6 +153,50 @@ def create_app(
         return _get_viewer_html()
 
     return app
+
+
+def _log_security_warnings(settings: ServerSettings) -> None:
+    """Warn at start-up about settings that leave the server open."""
+    if not settings.jwt_enabled:
+        logger.warning(
+            'JWT authentication is DISABLED — all tile endpoints are unauthenticated. '
+            'Set LARGE_IMAGE_SERVER_JWT_ENABLED=true for any non-local deployment.',
+        )
+        if settings.admin_routes_enabled:
+            logger.warning(
+                'The administrative routes (/cache, /admin/ingest) are open too: anyone who '
+                'can reach this server can clear its cache and ingest slides. '
+                'Set LARGE_IMAGE_SERVER_ADMIN_ROUTES_ENABLED=false on a server that only '
+                'serves the viewer.',
+            )
+    if settings.cors_origins == ['*']:
+        logger.warning(
+            'CORS allows all origins (*). '
+            'Set LARGE_IMAGE_SERVER_CORS_ORIGINS to restrict in production.',
+        )
+
+
+def _cache_router() -> APIRouter:
+    """Build the routes that show and clear the cache of open slides.
+
+    They are administrative: see auth.AdminRoute.
+    """
+    router = APIRouter(route_class=AdminRoute, tags=['Cache'], responses=ADMIN_RESPONSES)
+
+    @router.delete('/cache')
+    async def clear_cache() -> dict:
+        """Clear all cached tile sources."""
+        source_manager = get_source_manager()
+        count = source_manager.clear_cache()
+        return {'cleared': count}
+
+    @router.get('/cache')
+    async def cache_info() -> dict:
+        """Get cache information."""
+        source_manager = get_source_manager()
+        return source_manager.cache_info()
+
+    return router
 
 
 def _get_viewer_html() -> str:
