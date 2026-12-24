@@ -1,6 +1,7 @@
 """Command-line interface for Large Image Server."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -170,8 +171,11 @@ Examples:
         '--image-dir',
         '-d',
         type=Path,
-        default=Path('.'),
-        help='Directory containing images to serve (default: current directory)',
+        # The variable the settings read, so that a deployment which sets it and
+        # starts this command with no option (the Docker image) serves that folder.
+        default=Path(os.environ.get('LARGE_IMAGE_SERVER_IMAGE_DIR', '.')),
+        help='Directory containing images to serve (default: '
+        '$LARGE_IMAGE_SERVER_IMAGE_DIR, or the current directory)',
     )
     parser.add_argument(
         '--host',
@@ -384,8 +388,6 @@ Examples:
             # multiple workers or reload, because it forks/re-imports the app.
             # Export CLI settings as env vars so each worker picks them up via
             # the Pydantic LARGE_IMAGE_SERVER_ prefix.
-            import os
-
             _env_map = {
                 'LARGE_IMAGE_SERVER_IMAGE_DIR': str(args.image_dir.resolve()),
                 'LARGE_IMAGE_SERVER_HOST': args.host,

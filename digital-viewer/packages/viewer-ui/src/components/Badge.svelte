@@ -23,7 +23,7 @@
   }: Props = $props();
 </script>
 
-<span class="badge badge--{variant} badge--{size}" class:badge--pill={pill}>
+<span class={[`badge badge--${variant} badge--${size}`, { 'badge--pill': pill }]}>
   {#if icon}
     <span class="badge__icon">{icon}</span>
   {/if}

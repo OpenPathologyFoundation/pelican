@@ -142,9 +142,7 @@
 
 <!-- Panel -->
 <div
-  class="bookmark-panel"
-  class:left={position === 'left'}
-  class:right={position === 'right'}
+  class={['bookmark-panel', { left: position === 'left', right: position === 'right' }]}
 >
     <!-- Header -->
     <div class="bookmark-panel__header">

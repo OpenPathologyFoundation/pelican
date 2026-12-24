@@ -30,7 +30,7 @@
 </script>
 
 {#if $slideMetadata}
-  <div class="slide-info" class:compact class:diagnostic-mode={$diagnosticMode}>
+  <div class={['slide-info', { compact, 'diagnostic-mode': $diagnosticMode }]}>
     {#if $caseContext}
       <div class="slide-info__case">
         <span class="slide-info__case-id">{$caseContext.caseId}</span>

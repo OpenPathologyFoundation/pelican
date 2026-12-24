@@ -46,16 +46,14 @@
   <div class="demo-app">
     <div class="demo-controls">
       <button
-        class="demo-toggle"
-        class:active={diagnosticMode}
+        class={['demo-toggle', { active: diagnosticMode }]}
         onclick={toggleDiagnosticMode}
         title="Toggle Diagnostic Mode"
       >
         DX
       </button>
       <button
-        class="demo-toggle"
-        class:active={privacyMode}
+        class={['demo-toggle', { active: privacyMode }]}
         onclick={togglePrivacyMode}
         title="Toggle Privacy Mode"
       >

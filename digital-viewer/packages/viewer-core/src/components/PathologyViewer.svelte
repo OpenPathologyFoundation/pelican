@@ -573,8 +573,7 @@
   <div class="pathology-viewer__body">
     <!-- Left Panel: Search + Slide Gallery -->
     <aside
-      class="pathology-viewer__sidebar"
-      class:collapsed={leftPanelCollapsed}
+      class={['pathology-viewer__sidebar', { collapsed: leftPanelCollapsed }]}
     >
       <div class="pathology-viewer__sidebar-content">
         <div class="pathology-viewer__search">

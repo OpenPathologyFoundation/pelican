@@ -52,6 +52,15 @@ interface PrefetchRequest {
 }
 
 /**
+ * The address of a tile. A tile source may give the address itself or a
+ * function that makes it (OpenSeadragon 6).
+ */
+function tileUrl(source: OpenSeadragon.TileSource, level: number, x: number, y: number): string {
+  const url = source.getTileUrl(level, x, y);
+  return typeof url === 'function' ? url() : url;
+}
+
+/**
  * Create a tile prefetcher for an OpenSeadragon viewer
  */
 export function createTilePrefetcher(
@@ -127,7 +136,7 @@ export function createTilePrefetcher(
 
     if (!source) return tiles;
 
-    // source.width/height exist at runtime; @types/openseadragon omits them.
+    // source.width/height exist at runtime; OpenSeadragon's type definitions omit them.
     const dims = source as unknown as { width: number; height: number };
 
     // Get tile dimensions at this level
@@ -201,7 +210,7 @@ export function createTilePrefetcher(
     const currentTiles = getTilesInRegion(expandedBounds, targetLevel, tiledImage);
 
     for (const tile of currentTiles) {
-      const url = source.getTileUrl(targetLevel, tile.x, tile.y);
+      const url = tileUrl(source, targetLevel, tile.x, tile.y);
       if (!url || prefetchedUrls.has(url)) continue;
 
       // Calculate priority based on distance from predicted center
@@ -233,7 +242,7 @@ export function createTilePrefetcher(
 
         for (const tile of levelTiles.slice(0, 4)) {
           // Limit adjacent level prefetch
-          const url = source.getTileUrl(level, tile.x, tile.y);
+          const url = tileUrl(source, level, tile.x, tile.y);
           if (!url || prefetchedUrls.has(url)) continue;
 
           requests.push({

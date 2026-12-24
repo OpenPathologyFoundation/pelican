@@ -121,8 +121,8 @@
       <!-- Content -->
       <div class="shortcuts-content">
         {#each getSortedCategories() as category}
-          {@const shortcuts = $shortcutsByCategory.get(category) || []}
-          {@const displayShortcuts = deduplicateShortcuts(shortcuts)}
+          {const shortcuts = $derived($shortcutsByCategory.get(category) || [])}
+          {const displayShortcuts = $derived(deduplicateShortcuts(shortcuts))}
           {#if displayShortcuts.length > 0}
             <div class="shortcuts-category">
               <h3 class="category-title">{SHORTCUT_CATEGORIES[category].label}</h3>

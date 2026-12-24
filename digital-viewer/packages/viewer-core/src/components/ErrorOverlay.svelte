@@ -96,7 +96,7 @@
   let displayMessage = $derived(message || config.defaultMessage);
 </script>
 
-<div class="error-overlay" class:warning={config.severity === 'warning'} class:info={config.severity === 'info'}>
+<div class={['error-overlay', { warning: config.severity === 'warning', info: config.severity === 'info' }]}>
   <div class="error-overlay__backdrop"></div>
 
   <div class="error-overlay__content">

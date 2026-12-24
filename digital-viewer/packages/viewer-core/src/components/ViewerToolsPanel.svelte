@@ -349,10 +349,7 @@
 
 <!-- Toggle Button -->
 <button
-  class="tools-toggle"
-  class:open={isOpen}
-  class:left={position === 'left'}
-  class:right={position === 'right'}
+  class={['tools-toggle', { open: isOpen, left: position === 'left', right: position === 'right' }]}
   onclick={togglePanel}
   title={isOpen ? 'Hide tools' : 'Show tools'}
   aria-label={isOpen ? 'Hide tools panel' : 'Show tools panel'}
@@ -367,43 +364,36 @@
 <!-- Tools Panel -->
 {#if isOpen}
   <div
-    class="tools-panel"
-    class:left={position === 'left'}
-    class:right={position === 'right'}
+    class={['tools-panel', { left: position === 'left', right: position === 'right' }]}
   >
     <!-- Tab Headers -->
     <div class="tools-panel__tabs">
       <button
-        class="tab-btn"
-        class:active={activeTab === 'zoom'}
+        class={['tab-btn', { active: activeTab === 'zoom' }]}
         onclick={() => activeTab = 'zoom'}
       >
         Zoom
       </button>
       <button
-        class="tab-btn"
-        class:active={activeTab === 'measure'}
+        class={['tab-btn', { active: activeTab === 'measure' }]}
         onclick={() => activeTab = 'measure'}
       >
         Measure
       </button>
       <button
-        class="tab-btn"
-        class:active={activeTab === 'annotate'}
+        class={['tab-btn', { active: activeTab === 'annotate' }]}
         onclick={() => activeTab = 'annotate'}
       >
         Annotate
       </button>
       <button
-        class="tab-btn"
-        class:active={activeTab === 'review'}
+        class={['tab-btn', { active: activeTab === 'review' }]}
         onclick={() => activeTab = 'review'}
       >
         Review
       </button>
       <button
-        class="tab-btn"
-        class:active={activeTab === 'bookmarks'}
+        class={['tab-btn', { active: activeTab === 'bookmarks' }]}
         onclick={() => activeTab = 'bookmarks'}
       >
         ROI
@@ -422,8 +412,7 @@
           <div class="zoom-presets">
             {#each ZOOM_PRESETS as preset}
               <button
-                class="zoom-btn"
-                class:active={currentMagnification && Math.abs(currentMagnification - preset.magnification) < 0.5}
+                class={['zoom-btn', { active: currentMagnification && Math.abs(currentMagnification - preset.magnification) < 0.5 }]}
                 onclick={() => zoomToMagnification(preset.magnification)}
                 disabled={!$slideMetadata}
               >
@@ -465,9 +454,7 @@
           <div class="tool-buttons">
             {#each MEASUREMENT_TOOLS as tool}
               <button
-                class="tool-btn"
-                class:active={$activeMeasurementTool === tool.type}
-                class:disabled={!$canMeasure}
+                class={['tool-btn', { active: $activeMeasurementTool === tool.type, disabled: !$canMeasure }]}
                 onclick={() => selectMeasurementTool(tool.type)}
                 title={tool.description}
                 disabled={!$canMeasure}
@@ -508,8 +495,7 @@
         <div class="tab-content">
           <div class="section-label">Text</div>
           <button
-            class="tool-btn"
-            class:active={$textAnnotationMode}
+            class={['tool-btn', { active: $textAnnotationMode }]}
             onclick={enableTextAnnotation}
             disabled={!$slideMetadata}
           >
@@ -554,8 +540,7 @@
           <div class="tool-buttons">
             {#each MEASUREMENT_TOOLS as tool}
               <button
-                class="tool-btn"
-                class:active={$activeMeasurementTool === tool.type}
+                class={['tool-btn', { active: $activeMeasurementTool === tool.type }]}
                 onclick={() => selectMeasurementTool(tool.type)}
                 disabled={!$slideMetadata}
               >
@@ -589,7 +574,7 @@
           {:else}
             <!-- Current State Indicator -->
             {#if currentReviewState}
-              {@const stateConfig = USER_DECLARED_STATES[currentReviewState]}
+              {const stateConfig = $derived(USER_DECLARED_STATES[currentReviewState])}
               <div class="current-review-state" style="--state-color: {stateConfig.color}">
                 <span class="state-icon">{stateConfig.icon}</span>
                 <div class="state-details">
@@ -603,8 +588,7 @@
             <div class="review-buttons">
               <!-- Mark Reviewed Button -->
               <button
-                class="review-btn reviewed"
-                class:active={currentReviewState === 'reviewed'}
+                class={['review-btn reviewed', { active: currentReviewState === 'reviewed' }]}
                 onclick={() => declareReviewState('reviewed')}
               >
                 <span class="review-icon">{USER_DECLARED_STATES.reviewed.icon}</span>
@@ -613,8 +597,7 @@
 
               <!-- Flag for Attention Button -->
               <button
-                class="review-btn flagged"
-                class:active={currentReviewState === 'flagged'}
+                class={['review-btn flagged', { active: currentReviewState === 'flagged' }]}
                 onclick={() => declareReviewState('flagged')}
               >
                 <span class="review-icon">{USER_DECLARED_STATES.flagged.icon}</span>
@@ -623,8 +606,7 @@
 
               <!-- Needs Attending Button -->
               <button
-                class="review-btn needs-attending"
-                class:active={currentReviewState === 'needs_attending'}
+                class={['review-btn needs-attending', { active: currentReviewState === 'needs_attending' }]}
                 onclick={() => declareReviewState('needs_attending')}
               >
                 <span class="review-icon">{USER_DECLARED_STATES.needs_attending.icon}</span>

@@ -79,7 +79,7 @@
   }
 </script>
 
-<div class="toolbar" class:diagnostic-mode={$diagnosticMode}>
+<div class={['toolbar', { 'diagnostic-mode': $diagnosticMode }]}>
   <!-- Zoom controls -->
   {#if showZoom}
     <div class="toolbar__group">
@@ -170,8 +170,7 @@
     <div class="toolbar__group toolbar__group--drawing">
       {#each drawingTools as tool}
         <button
-          class="toolbar__btn toolbar__btn--tool"
-          class:active={$activeDrawingTool === tool.id}
+          class={['toolbar__btn toolbar__btn--tool', { active: $activeDrawingTool === tool.id }]}
           onclick={() => selectTool(tool.id)}
           title={tool.label}
           aria-label={tool.label}

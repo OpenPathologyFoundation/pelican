@@ -153,14 +153,12 @@
     <div class="case-search__dropdown">
       {#each displayItems as item, index}
         <button
-          class="case-search__item"
-          class:selected={index === selectedIndex}
-          class:current={item.caseId === currentCaseId}
+          class={['case-search__item', { selected: index === selectedIndex, current: item.caseId === currentCaseId }]}
           onmousedown={() => selectCase(item.caseId)}
         >
           <div class="case-search__item-main">
             <span class="case-search__item-id">{item.caseId}</span>
-            {#if item.priority !== 'routine'}
+            {#if item.priority === 'stat' || item.priority === 'rush'}
               <span class="case-search__priority {getPriorityClass(item.priority)}">
                 {item.priority.toUpperCase()}
               </span>

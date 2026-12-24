@@ -140,9 +140,7 @@
 
 {#if $caseContext}
   <div
-    class="case-banner"
-    class:visible
-    class:diagnostic-mode={$diagnosticMode}
+    class={['case-banner', { visible, 'diagnostic-mode': $diagnosticMode }]}
     role="alert"
     aria-live="assertive"
   >

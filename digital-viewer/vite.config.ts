@@ -24,10 +24,17 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        orchestrated: resolve(__dirname, 'orchestrated.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        orchestrated: resolve(import.meta.dirname, 'orchestrated.html'),
+      },
+      output: {
+        // OpenSeadragon in a file of its own: it changes far less often than
+        // the viewer's code, so browsers keep their cached copy across releases.
+        codeSplitting: {
+          groups: [{ name: 'openseadragon', test: /node_modules[\\/]openseadragon[\\/]/ }],
+        },
       },
     },
   },

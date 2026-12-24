@@ -77,10 +77,7 @@
 
 {#if $caseContext}
   <div
-    class="case-indicator"
-    class:collapsed={collapsed && !$diagnosticMode}
-    class:diagnostic-mode={$diagnosticMode}
-    class:has-warning={hasWarning}
+    class={['case-indicator', { collapsed: collapsed && !$diagnosticMode, 'diagnostic-mode': $diagnosticMode, 'has-warning': hasWarning }]}
   >
     <div class="case-indicator__left">
       <span class="case-indicator__case-id">{$caseContext.caseId}</span>

@@ -471,8 +471,7 @@
   bind:this={canvas}
   {width}
   {height}
-  class="measurement-overlay"
-  class:active={$activeMeasurementTool !== null || $textAnnotationMode}
+  class={['measurement-overlay', { active: $activeMeasurementTool !== null || $textAnnotationMode }]}
   onmousemove={handleMouseMove}
   onclick={handleClick}
   ondblclick={handleDoubleClick}

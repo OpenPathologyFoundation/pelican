@@ -30,9 +30,7 @@
 </script>
 
 <button
-  class="btn btn--{variant} btn--{size}"
-  class:btn--full-width={fullWidth}
-  class:btn--loading={loading}
+  class={[`btn btn--${variant} btn--${size}`, { 'btn--full-width': fullWidth, 'btn--loading': loading }]}
   {type}
   disabled={disabled || loading}
   onclick={(e) => onclick?.(e)}
@@ -40,7 +38,7 @@
   {#if loading}
     <span class="btn__spinner"></span>
   {/if}
-  <span class="btn__content" class:hidden={loading}>
+  <span class={['btn__content', { hidden: loading }]}>
     {#if children}
       {@render children()}
     {/if}
