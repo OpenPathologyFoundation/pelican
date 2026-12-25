@@ -2,9 +2,13 @@
   /**
    * ShortcutsHelp Component
    *
-   * Modal dialog showing all available keyboard shortcuts
+   * Modal dialog showing which versions are running, then all available
+   * keyboard shortcuts
    * Per SRS UN-WFL-002 - Keyboard Shortcuts System
    */
+
+  import { getApiClient } from '../api-client';
+  import { VIEWER_VERSION } from '../version';
 
   import {
     shortcutsHelpVisible,
@@ -32,6 +36,30 @@
   }
 
   let { onclose }: Props = $props();
+
+  /**
+   * The tile server's version: undefined while it is being asked, null when it
+   * did not answer. Asked each time the dialog opens, because the server can be
+   * restarted on another version while this page stays open.
+   */
+  let serverVersion: string | null | undefined = $state(undefined);
+
+  $effect(() => {
+    if (!$shortcutsHelpVisible) return;
+    let current = true;
+    serverVersion = undefined;
+    getApiClient()
+      .checkHealth()
+      .then((health) => {
+        if (current) serverVersion = health.version || null;
+      })
+      .catch(() => {
+        if (current) serverVersion = null;
+      });
+    return () => {
+      current = false;
+    };
+  });
 
   /** Handle close */
   function handleClose(): void {
@@ -107,7 +135,23 @@
     >
       <!-- Header -->
       <div class="shortcuts-header">
-        <h2 id="shortcuts-title" class="shortcuts-title">Keyboard Shortcuts</h2>
+        <div>
+          <h2 id="shortcuts-title" class="shortcuts-title">Pelican</h2>
+          <p class="shortcuts-versions">
+            <span>Viewer <strong>{VIEWER_VERSION ?? 'version unknown'}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Tile server
+              {#if serverVersion === undefined}
+                <strong>…</strong>
+              {:else if serverVersion === null}
+                <strong class="shortcuts-versions__missing">not answering</strong>
+              {:else}
+                <strong>{serverVersion}</strong>
+              {/if}
+            </span>
+          </p>
+        </div>
         <button
           class="close-btn"
           onclick={handleClose}
@@ -120,6 +164,7 @@
 
       <!-- Content -->
       <div class="shortcuts-content">
+        <h3 class="shortcuts-section">Keyboard shortcuts</h3>
         {#each getSortedCategories() as category}
           {const shortcuts = $derived($shortcutsByCategory.get(category) || [])}
           {const displayShortcuts = $derived(deduplicateShortcuts(shortcuts))}
@@ -189,6 +234,32 @@
   .shortcuts-title {
     margin: 0;
     font-size: 18px;
+    font-weight: 600;
+    color: #f3f4f6;
+  }
+
+  .shortcuts-versions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #9ca3af;
+  }
+
+  .shortcuts-versions strong {
+    font-weight: 600;
+    color: #e5e7eb;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shortcuts-versions .shortcuts-versions__missing {
+    color: #fca5a5;
+  }
+
+  .shortcuts-section {
+    margin: 0 0 16px;
+    font-size: 14px;
     font-weight: 600;
     color: #f3f4f6;
   }

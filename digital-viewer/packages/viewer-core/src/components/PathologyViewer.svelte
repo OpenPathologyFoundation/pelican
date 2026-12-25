@@ -666,8 +666,8 @@
           <button
             class="help-button"
             onclick={() => showShortcutsHelp()}
-            title="Keyboard shortcuts (?)"
-            aria-label="Show keyboard shortcuts"
+            title="Version and keyboard shortcuts (?)"
+            aria-label="Show version and keyboard shortcuts"
           >
             ?
           </button>

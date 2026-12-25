@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { resolve } from 'path';
+import { readFileSync } from 'node:fs';
+
+// The viewer shows its version in the help dialog: see packages/viewer-core/src/version.ts.
+const { version } = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8'));
 
 // When served behind the nginx reverse proxy at /viewer/, set VITE_BASE=/viewer/
 // so that Vite serves assets under /viewer/ and rewrites injected paths (e.g.
@@ -9,6 +13,9 @@ const base = process.env.VITE_BASE || '/';
 
 export default defineConfig({
   base,
+  define: {
+    __PELICAN_VERSION__: JSON.stringify(version),
+  },
   plugins: [svelte()],
   server: {
     port: 5173,

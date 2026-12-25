@@ -7,6 +7,12 @@
    */
 
   import {
+    canShowMagnification,
+    formatMagnification,
+    magnificationAt,
+    viewportZoomFor,
+  } from '../magnification';
+  import {
     slideMetadata,
     viewportState,
     osdViewer,
@@ -115,11 +121,38 @@
   /** Derived: calibration display info */
   let calibrationInfo = $derived(CALIBRATION_DISPLAY[$currentCalibrationState]);
 
-  /** Derived: current approximate magnification */
-  let currentMagnification = $derived.by(() => {
-    if (!$slideMetadata?.magnification) return null;
-    return $slideMetadata.magnification * ($viewportState?.zoom || 1);
+  /** Derived: the magnification on screen, or null when the slide does not record its own */
+  let currentMagnification = $derived(
+    magnificationAt($osdViewer, $slideMetadata?.magnification, $viewportState?.zoom ?? 1)
+  );
+
+  /**
+   * Derived: the presets the viewer can reach on this slide. A preset is out of
+   * reach when it is smaller than the whole slide on screen, or further in than
+   * the scan's resolution allows. Reads the viewport state so that it is worked
+   * out again when the view, and with it the viewer's limits, has changed.
+   */
+  let reachablePresets = $derived.by(() => {
+    void $viewportState;
+    return new Set(
+      ZOOM_PRESETS.map((preset) => preset.magnification).filter((magnification) =>
+        canShowMagnification($osdViewer, $slideMetadata?.magnification, magnification)
+      )
+    );
   });
+
+  /** Whether the view is at a preset, within 3% */
+  function isAtPreset(magnification: number): boolean {
+    return currentMagnification !== null && Math.abs(currentMagnification / magnification - 1) < 0.03;
+  }
+
+  /** Why a preset button is disabled, for its tooltip */
+  function presetTitle(magnification: number): string {
+    if (!$slideMetadata) return '';
+    if (!$slideMetadata.magnification) return 'This slide does not record its magnification';
+    if (!reachablePresets.has(magnification)) return `${magnification}x is outside what this slide can be zoomed to`;
+    return `Zoom to ${magnification}x`;
+  }
 
   /** Toggle panel */
   function togglePanel(): void {
@@ -158,12 +191,8 @@
   /** Zoom to specific magnification */
   function zoomToMagnification(targetMag: number): void {
     const viewer = $osdViewer;
-    if (!viewer || !$slideMetadata?.magnification) return;
-
-    // Calculate the zoom level needed to achieve target magnification
-    // zoom = targetMag / nativeMag
-    const nativeMag = $slideMetadata.magnification;
-    const zoomLevel = targetMag / nativeMag;
+    const zoomLevel = viewportZoomFor(viewer, $slideMetadata?.magnification, targetMag);
+    if (!viewer || zoomLevel === null) return;
 
     viewer.viewport.zoomTo(zoomLevel);
     onzoom?.(targetMag);
@@ -343,7 +372,8 @@
 
   /** Format zoom for display */
   function formatBookmarkZoom(zoom: number): string {
-    return `${zoom.toFixed(1)}x`;
+    const magnification = magnificationAt($osdViewer, $slideMetadata?.magnification, zoom);
+    return magnification === null ? '' : formatMagnification(magnification);
   }
 </script>
 
@@ -412,9 +442,10 @@
           <div class="zoom-presets">
             {#each ZOOM_PRESETS as preset}
               <button
-                class={['zoom-btn', { active: currentMagnification && Math.abs(currentMagnification - preset.magnification) < 0.5 }]}
+                class={['zoom-btn', { active: isAtPreset(preset.magnification) }]}
                 onclick={() => zoomToMagnification(preset.magnification)}
-                disabled={!$slideMetadata}
+                disabled={!reachablePresets.has(preset.magnification)}
+                title={presetTitle(preset.magnification)}
               >
                 {preset.label}
               </button>
@@ -428,9 +459,13 @@
             Fit to Screen
           </button>
 
-          {#if currentMagnification}
+          {#if currentMagnification !== null}
             <div class="current-mag">
-              Current: {currentMagnification.toFixed(1)}x
+              Current: {formatMagnification(currentMagnification)}
+            </div>
+          {:else if $slideMetadata}
+            <div class="current-mag">
+              This slide does not record its magnification
             </div>
           {/if}
 
@@ -819,8 +854,10 @@
   }
 
   .tab-btn {
-    flex: 1;
-    padding: 10px 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 4px;
+    white-space: nowrap;
     background: none;
     border: none;
     color: #9ca3af;
