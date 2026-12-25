@@ -112,8 +112,15 @@ export interface ViewerConfig {
   showRotationControl: boolean;
 
   // Behavior
-  minZoomLevel: number;
-  maxZoomLevel: number;
+  /** How far out: the smallest the slide gets, as a fraction of the view that shows all of it. */
+  minZoomImageRatio: number;
+  /** How far in: the most screen pixels one pixel of the scan may take. 1 is the scan's own resolution. */
+  maxZoomPixelRatio: number;
+  /** An absolute lower limit in OpenSeadragon zoom units, replacing minZoomImageRatio. */
+  minZoomLevel?: number;
+  /** An absolute upper limit in OpenSeadragon zoom units, replacing maxZoomPixelRatio. */
+  maxZoomLevel?: number;
+  /** The zoom of the home view; 0 shows the whole slide. */
   defaultZoomLevel: number;
   visibilityRatio: number;
   constrainDuringPan: boolean;
@@ -144,9 +151,9 @@ export const DEFAULT_VIEWER_CONFIG: ViewerConfig = {
   showHomeControl: true,
   showFullPageControl: true,
   showRotationControl: true,
-  minZoomLevel: 0.1,
-  maxZoomLevel: 40,
-  defaultZoomLevel: 1,
+  minZoomImageRatio: 0.8,
+  maxZoomPixelRatio: 2,
+  defaultZoomLevel: 0,
   visibilityRatio: 1,
   constrainDuringPan: true,
   animationTime: 0.5,

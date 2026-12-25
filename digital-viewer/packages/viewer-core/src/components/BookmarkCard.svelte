@@ -7,6 +7,8 @@
    */
 
   import type { Bookmark } from '../types/bookmark';
+  import { osdViewer, slideMetadata } from '../stores';
+  import { formatMagnification, magnificationAt } from '../magnification';
   import { activeBookmarkId, goToBookmark, deleteBookmark, updateBookmark } from '../stores/bookmark';
 
   /** Props */
@@ -71,7 +73,8 @@
 
   /** Format zoom level for display */
   function formatZoom(zoom: number): string {
-    return `${zoom.toFixed(1)}x`;
+    const magnification = magnificationAt($osdViewer, $slideMetadata?.magnification, zoom);
+    return magnification === null ? '' : formatMagnification(magnification);
   }
 
   /** Format timestamp for display */

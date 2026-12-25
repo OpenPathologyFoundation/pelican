@@ -12,6 +12,7 @@
   import { createTilePrefetcher, type TilePrefetchConfig } from '../tile-prefetcher';
   import { createTileFailureTracker, type TileFailureConfig } from '../tile-failure-tracker';
   import { get } from 'svelte/store';
+  import { keepAnnotationsWithTheirSlide } from '../stores/per-slide';
   import {
     viewerConfig,
     slideMetadata,
@@ -69,6 +70,7 @@
   /** Internal state */
   let containerEl: HTMLDivElement | undefined = $state();
   let viewer: OpenSeadragon.Viewer | null = $state(null);
+  let stopKeepingAnnotations: (() => void) | null = null;
   let tileSourceFactory: TileSourceFactory | null = $state(null);
   let resizeObserver: ResizeObserver | null = null;
   let tilePrefetcher: ReturnType<typeof createTilePrefetcher> | null = null;
@@ -131,8 +133,14 @@
       showRotationControl: currentConfig.showRotationControl,
 
       // Behavior
-      minZoomLevel: currentConfig.minZoomLevel,
-      maxZoomLevel: currentConfig.maxZoomLevel,
+      // Limits relative to the slide, so that they mean the same on every
+      // slide: how far out past the whole slide, and how far in past one
+      // pixel of the scan per pixel of the screen.
+      minZoomImageRatio: currentConfig.minZoomImageRatio,
+      maxZoomPixelRatio: currentConfig.maxZoomPixelRatio,
+      // Absolute limits, only when a host sets them: they replace the two above.
+      ...(currentConfig.minZoomLevel !== undefined && { minZoomLevel: currentConfig.minZoomLevel }),
+      ...(currentConfig.maxZoomLevel !== undefined && { maxZoomLevel: currentConfig.maxZoomLevel }),
       defaultZoomLevel: currentConfig.defaultZoomLevel,
       visibilityRatio: currentConfig.visibilityRatio,
       constrainDuringPan: currentConfig.constrainDuringPan,
@@ -171,6 +179,15 @@
     if (currentToken) {
       tileSourceFactory.setAccessToken(currentToken);
     }
+
+    // The viewer's own shortcuts zoom on + and -. OpenSeadragon does too when
+    // its canvas has the focus, and one key press then zoomed twice.
+    viewer.addHandler('canvas-key', (event: OpenSeadragon.CanvasKeyEvent) => {
+      const key = (event.originalEvent as KeyboardEvent).key;
+      if (key === '+' || key === '=' || key === '-' || key === '_') {
+        event.preventDefaultAction = true;
+      }
+    });
 
     // Set up event handlers
     viewer.addHandler('open', () => {
@@ -402,6 +419,7 @@
 
   /** Lifecycle */
   onMount(() => {
+    stopKeepingAnnotations = keepAnnotationsWithTheirSlide();
     initViewer();
     document.addEventListener('keydown', handleFrameKeydown);
 
@@ -426,6 +444,7 @@
   });
 
   onDestroy(() => {
+    stopKeepingAnnotations?.();
     document.removeEventListener('keydown', handleFrameKeydown);
     resizeObserver?.disconnect();
     tilePrefetcher?.destroy();
