@@ -25,6 +25,9 @@ export { default as MeasurementToolbar } from './MeasurementToolbar.svelte';
 export { default as MeasurementOverlay } from './MeasurementOverlay.svelte';
 export { default as CalibrationBadge } from './CalibrationBadge.svelte';
 
+// Focus map (SRS SYS-FMP-*)
+export { default as FocusMapLayer } from './FocusMapLayer.svelte';
+
 // Tools panel (SRS SYS-UI-001, SYS-UI-002, SYS-MSR-*)
 export { default as ViewerToolsPanel } from './ViewerToolsPanel.svelte';
 

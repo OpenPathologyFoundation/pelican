@@ -3,7 +3,7 @@
 ---
 document_id: VVP-001
 title: Digital Viewer Module — Verification & Validation Plan
-version: 1.3
+version: 1.4
 status: ACTIVE
 owner: Quality Assurance
 created_date: 2026-01-21
@@ -316,6 +316,20 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-SEC-033 | SC-033 | Inspect all postMessage payloads during case lifecycle | JWT transmitted only via dedicated JWT_REFRESH message type; no credentials in URL params | ☐ |
 | TEST-SEC-038 | SC-038 | Close viewer window; inspect JavaScript heap/closure state | JWT variable cleared; no residual token accessible after close | ☐ |
 
+### 4.25 Focus Map and Position Link (SYS-FMP-*, SYS-LNK-*)
+
+| Test ID | Requirement | Test Description | Pass Criteria | Status |
+|:--------|:------------|:-----------------|:--------------|:-------|
+| TEST-FMP-001 | SYS-FMP-001 | Request /slides/{id}/focusmap with and without a map, and without a token when sign-in is on | Stored file unchanged; 404; 401 | ☐ |
+| TEST-FMP-002 | SYS-FMP-002 | Request a map whose recorded file size differs from the slide file | 409 | ☐ |
+| TEST-FMP-003 | SYS-FMP-003 | Open a slide in the standalone viewer, then turn the map on; open the orchestrated viewer | No map request before it is turned on; no focus map button in the orchestrated viewer | ☐ |
+| TEST-FMP-004 | SYS-FMP-004 | Compare the drawn cells with the map file at low and high zoom on two slides, and after rotation | Every cell in its place | ☐ |
+| TEST-FMP-005 | SYS-FMP-005 | Show a map with measured, unmeasured, empty and lower-bound cells | Four distinct appearances; unmeasured never in the 0 µm colour | ☐ |
+| TEST-FMP-006 | SYS-FMP-006 | Load a malformed map, a newer version and a map of another image size | Message shown; nothing drawn | ☐ |
+| TEST-FMP-007 | SYS-FMP-007 | Load a map whose baseline is not in focus | Warning that sharp areas may be hidden | ☐ |
+| TEST-LNK-001 | SYS-LNK-001 | Open two slides with `box` and compare the view with that region of the file | Same tissue, centred | ☐ |
+| TEST-LNK-002 | SYS-LNK-002 | Open links with an unreadable box and with one outside the slide | Message shown with the whole slide | ☐ |
+
 ## 5. Risk Control Verification
 
 | Risk Control | Verification Test | Status |
@@ -359,6 +373,10 @@ This document defines the verification and validation strategy for the Digital V
 | RC-016-B (User guidance message) | TEST-OVI-002 (Okapi VVP) | ☐ |
 | RC-017-A (FDP Layer 1 independent) | TEST-BRG-009 | ☐ |
 | RC-017-B (Auto-reconnect backoff) | TEST-BRG-010 | ☐ |
+| RC-018-A (Map of another file refused) | TEST-FMP-002, TEST-FMP-006 | ☐ |
+| RC-018-B (Off by default) | TEST-FMP-003 | ☐ |
+| RC-018-C (Unmeasured tissue distinct) | TEST-FMP-005 | ☐ |
+| RC-018-D (Limits stated) | TEST-FMP-007 | ☐ |
 
 ## 6. Validation Plan
 
@@ -398,6 +416,7 @@ Each test execution produces:
 | 1.1 | 2026-01-22 | QA | Added Image Management Service test cases (TEST-IMS-001 to TEST-IMS-038, TEST-SEC-023 to TEST-SEC-030); updated risk control verification |
 | 1.2 | 2026-02-02 | QA | Added TEST-UI-008 to TEST-UI-010 (slide info UI), TEST-IMS-039 to TEST-IMS-049 (associated images, color fidelity, conversion); updated risk control verification |
 | 1.3 | 2026-02-28 | QA | Added TEST-BRG-001 to TEST-BRG-010 (bridge resilience), TEST-INT-001 to TEST-INT-007 (WSI integrity), TEST-SEC-031 to TEST-SEC-038 (bridge security); added RC-014 through RC-017 to risk control verification |
+| 1.4 | 2026-12-25 | QA | Added TEST-FMP-001 to TEST-FMP-007, TEST-LNK-001 and TEST-LNK-002; added RC-018 to risk control verification |
 
 ---
 

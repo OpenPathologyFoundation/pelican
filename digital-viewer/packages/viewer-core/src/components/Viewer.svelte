@@ -29,6 +29,7 @@
     authExpired,
     orchestratorState,
   } from '../stores';
+  import { regionTouchesSlide, type SlideRegion } from '../region-link';
   import ErrorOverlay from './ErrorOverlay.svelte';
   import type {
     ViewerConfig,
@@ -40,6 +41,10 @@
   interface Props {
     slideId?: string | null;
     config?: Partial<ViewerConfig>;
+    /** Where to look when the first slide opens; later slides open at the home view (SRS SYS-LNK-001) */
+    initialRegion?: SlideRegion | null;
+    /** Called when initialRegion lies outside the slide; the home view is shown */
+    onregionoutside?: () => void;
     onready?: () => void;
     onopen?: (data: { metadata: SlideMetadata }) => void;
     onopenfailed?: (data: { error: string }) => void;
@@ -55,6 +60,8 @@
   let {
     slideId = null,
     config = {},
+    initialRegion = null,
+    onregionoutside,
     onready,
     onopen,
     onopenfailed,
@@ -98,6 +105,23 @@
 
     viewportState.set(state);
     onviewportchange?.({ viewport: state });
+  }
+
+  let regionDone = false;
+
+  /** Show the region the viewer was opened for, once */
+  function showInitialRegion(): void {
+    if (regionDone || !viewer) return;
+    regionDone = true;
+    const image = viewer.world.getItemAt(0);
+    if (!initialRegion || !image) return;
+    const size = image.getContentSize();
+    if (!regionTouchesSlide(initialRegion, { width: size.x, height: size.y })) {
+      onregionoutside?.();
+      return;
+    }
+    const { x, y, width, height } = initialRegion;
+    viewer.viewport.fitBounds(image.imageToViewportRectangle(x, y, width, height), true);
   }
 
   /** Initialize OpenSeadragon viewer */
@@ -193,6 +217,7 @@
     viewer.addHandler('open', () => {
       viewerReady.set(true);
       isLoading.set(false);
+      showInitialRegion();
       updateViewportState();
 
       const metadata = $slideMetadata;

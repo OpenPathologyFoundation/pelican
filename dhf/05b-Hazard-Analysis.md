@@ -3,7 +3,7 @@
 ---
 document_id: RMF-001
 title: Digital Viewer Module — Hazard Analysis
-version: 1.3
+version: 1.4
 status: ACTIVE
 owner: Quality Assurance
 created_date: 2026-01-21
@@ -480,6 +480,35 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 
 ---
 
+### 2.7 Focus Map Hazards
+
+#### RISK-018: Focus Map Misleads the Reader
+
+| Element | Description |
+|:--------|:------------|
+| **Hazard** | A focus map suggests that tissue is sharp when it is not, or marks the wrong tissue |
+| **Foreseeable Event** | Map of an earlier scan or another slide; unmeasured tissue taken for sharp; map hides sharp or blurred areas on a slide that is blurred overall; estimate taken for a validated measurement |
+| **Hazardous Situation** | Reader relies on the map instead of the image to judge whether a slide can be read |
+| **Harm** | Diagnosis from an inadequate image, or an unnecessary rescan and delay |
+| **Severity** | 3 (Serious) |
+| **P1** | 1.0 |
+| **P2 (Pre-control)** | 3 (May cause harm) |
+| **Initial Risk** | 9 (Medium) |
+
+**Risk Controls**:
+| ID | Control | Type | Design Element |
+|:---|:--------|:-----|:---------------|
+| RC-018-A | Map refused when the slide file or the image has another size | Protective | SYS-FMP-002, SYS-FMP-006 |
+| RC-018-B | Not offered in the orchestrated viewer; off until turned on | Inherent Safety | SYS-FMP-003 |
+| RC-018-C | Unmeasured tissue drawn in grey, never in the colour of a sharp cell; lower bounds marked | Inherent Safety | SYS-FMP-005 |
+| RC-018-D | Panel states the limits, the share measured, and when sharp areas may be hidden | Information for Safety | SYS-FMP-007 |
+
+| P2 (Post-control) | Residual Risk | Acceptance |
+|:------------------|:--------------|:-----------|
+| 2 (Unlikely) | 6 (Medium) | ALARP — proposed, for QA review. The size of a file does not prove that its content is the same |
+
+---
+
 ## 3. Risk Summary
 
 | Risk ID | Hazard | Initial Risk | Residual Risk | Status |
@@ -501,6 +530,7 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 | RISK-015 | JWT Expiry During Bridge Outage | 6 (Medium) | 2 (Low) | ACCEPTABLE |
 | RISK-016 | Popup Blocker Prevents Viewer | 6 (Medium) | 4 (Low) | ACCEPTABLE |
 | RISK-017 | Session Service Outage Masks Multi-Case | 8 (Medium) | 4 (Low) | ACCEPTABLE |
+| RISK-018 | Focus Map Misleads the Reader | 9 (Medium) | 6 (Medium) | ALARP (proposed) |
 
 ## 4. Overall Benefit-Risk Conclusion
 
@@ -520,6 +550,7 @@ All identified risks have been reduced to acceptable or ALARP levels. The overal
 | 1.1 | 2026-01-22 | QA | Added Image Management Service hazards (RISK-009 to RISK-012) |
 | 1.2 | 2026-02-02 | QA | Added RISK-013 (Color Inaccuracy) with risk controls for ICC profile handling and conversion fidelity |
 | 1.3 | 2026-02-28 | QA | Added RISK-014 through RISK-017 (Orchestrator Bridge Hazards) covering bridge failure during case switch, JWT expiry during outage, popup blocker, and session service outage |
+| 1.4 | 2026-12-25 | QA | Added RISK-018 (Focus Map Misleads the Reader); ratings proposed by Engineering, for QA review |
 
 ---
 

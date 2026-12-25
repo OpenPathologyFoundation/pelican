@@ -53,6 +53,7 @@
     type UserDeclaredReviewState,
   } from '@pathology/review-state';
   import type { CaseContext } from '../types';
+  import { parseRegion } from '../region-link';
 
   import CaseBanner from './CaseBanner.svelte';
   import CaseIndicator from './CaseIndicator.svelte';
@@ -61,6 +62,7 @@
   import SlideGallery from './SlideGallery.svelte';
   import SlideLabel from './SlideLabel.svelte';
   import Viewer from './Viewer.svelte';
+  import FocusMapLayer from './FocusMapLayer.svelte';
   import MeasurementOverlay from './MeasurementOverlay.svelte';
   import ViewerToolsPanel from './ViewerToolsPanel.svelte';
   import ShortcutsHelp from './ShortcutsHelp.svelte';
@@ -92,6 +94,10 @@
     initialSlideId?: string | null;
     /** Direct slide file path — bypasses case loading, shows full UI with a raw image file */
     directSlideId?: string | null;
+    /** Where to open the direct slide: "x,y,width,height" in full-resolution pixels (SRS SYS-LNK-001) */
+    directRegion?: string | null;
+    /** Offer the StrixQC focus map of a slide (SRS SYS-FMP-003) */
+    enableFocusMap?: boolean;
     /** Enable diagnostic mode (defaults to auto based on case source per SRS SYS-DXM-001) */
     enableDiagnosticMode?: boolean | 'auto';
     /** Enable privacy mode */
@@ -120,6 +126,8 @@
     initialCaseId = null,
     initialSlideId = null,
     directSlideId = null,
+    directRegion = null,
+    enableFocusMap = false,
     enableDiagnosticMode = 'auto',
     enablePrivacyMode = false,
     initialCaseSource = 'search',
@@ -469,6 +477,20 @@
     return `${currentCase.caseId}/${slide.filename}`;
   });
 
+  /** The place a link asks for. It belongs to the direct slide and to no other. */
+  let initialRegion = $derived(directSlideId && directRegion !== null ? parseRegion(directRegion) : null);
+
+  /** Said when a link's place cannot be shown: the whole slide must not pass for it (SYS-LNK-002) */
+  let regionNotice = $state<string | null>(
+    (() =>
+      directSlideId && directRegion !== null && !parseRegion(directRegion)
+        ? 'The position in this link cannot be read. The whole slide is shown.'
+        : null)()
+  );
+
+  /** The slide whose focus map can be shown */
+  let focusMapSlideId = $derived(directSlideId ?? selectedSlideId);
+
   /** Handle global keyboard shortcuts (SRS UN-WFL-002) */
   function handleGlobalShortcuts(event: KeyboardEvent): void {
     const action = handleKeydown(event);
@@ -632,8 +654,22 @@
           <Viewer
             slideId={currentSlidePath}
             config={{ tileServerUrl }}
+            {initialRegion}
+            onregionoutside={() =>
+              (regionNotice = 'The position in this link lies outside this slide. The whole slide is shown.')}
           />
           <MeasurementOverlay />
+
+          {#if regionNotice}
+            <div class="region-notice" role="alert">
+              {regionNotice}
+              <button type="button" aria-label="Close" onclick={() => (regionNotice = null)}>×</button>
+            </div>
+          {/if}
+
+          {#if enableFocusMap && focusMapSlideId}
+            <FocusMapLayer slideId={focusMapSlideId} load={(id) => client.getSlideFocusMap(id)} />
+          {/if}
 
           <!-- Bookmark Panel (collapsible on left side) -->
           {#if $bookmarkPanelVisible}
@@ -874,6 +910,30 @@
     left: 50%;
     transform: translateX(-50%);
     z-index: 100;
+  }
+
+  .region-notice {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 110;
+    display: flex;
+    gap: 12px;
+    padding: 10px 14px;
+    background: rgba(31, 41, 55, 0.95);
+    border: 1px solid #f59e0b;
+    border-radius: 6px;
+    color: #fde68a;
+    font-size: 0.85rem;
+  }
+
+  .region-notice button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 1rem;
+    cursor: pointer;
   }
 
   /* Help Button */

@@ -3,7 +3,7 @@
 ---
 document_id: SRS-001
 title: Digital Viewer Module — System Requirements Specification
-version: 1.4
+version: 1.5
 status: ACTIVE
 owner: Engineering
 created_date: 2026-01-21
@@ -287,6 +287,22 @@ Requirements for the viewer's behavior when operating as a child window of the O
 | SYS-IMS-048 | The system shall preserve magnification metadata (resolution/MPP) during image format conversion | UN-IMG-003 | Test |
 | SYS-IMS-049 | The system shall preserve color fidelity during image format conversion | UN-IMG-008 | Test |
 
+### 3.15 Focus Map and Position Link Requirements
+
+A focus map is a StrixQC file that gives an estimated focus error for each cell of a grid over a slide. The viewer shows it; it does not compute it.
+
+| ID | System Requirement | Trace to User Need | Verification Method |
+|:---|:-------------------|:-------------------|:--------------------|
+| SYS-FMP-001 | The system shall expose GET /slides/{slide_id}/focusmap for the stored focus map of a slide, under the same authentication as the slide | UN-IQR-001 | Test |
+| SYS-FMP-002 | The system shall refuse a focus map measured on a file whose size differs from the slide's file | UN-IQR-001 | Test |
+| SYS-FMP-003 | The viewer shall offer the focus map only where the host application enables it, and shall request and show a map only after the user turns it on | UN-IQR-001, UN-VWR-001 | Test |
+| SYS-FMP-004 | The viewer shall keep each cell on the tissue it was measured on while the slide is moved, zoomed or rotated | UN-IQR-001 | Test |
+| SYS-FMP-005 | The viewer shall show a measured value, tissue without a value, and no tissue as three different things, and shall mark a value that is only a lower bound | UN-IQR-001 | Test |
+| SYS-FMP-006 | The viewer shall refuse, with a message, a map that is malformed, of an unknown version, or measured on an image of another size | UN-IQR-001 | Test |
+| SYS-FMP-007 | The viewer shall state with the map that it is an unvalidated estimate, how much tissue was measured, and when sharp areas may be hidden because the slide's typical tissue is not in focus | UN-IQR-001 | Test, Inspection |
+| SYS-LNK-001 | The viewer shall open a slide at a region given in the link in full-resolution pixels | UN-IQR-002 | Test |
+| SYS-LNK-002 | The viewer shall say so when the region in a link cannot be read or lies outside the slide | UN-IQR-002 | Test |
+
 ## 4. Performance Requirements Summary
 
 | Metric | Target | Requirement ID |
@@ -362,6 +378,8 @@ Requirements for the viewer's behavior when operating as a child window of the O
 | UN-BRG-003 | SYS-BRG-005, SYS-BRG-006 |
 | UN-BRG-004 | SYS-BRG-007, SYS-BRG-008 |
 | UN-BRG-005 | SYS-BRG-009, SYS-BRG-010 |
+| UN-IQR-001 | SYS-FMP-001, SYS-FMP-002, SYS-FMP-003, SYS-FMP-004, SYS-FMP-005, SYS-FMP-006, SYS-FMP-007 |
+| UN-IQR-002 | SYS-LNK-001, SYS-LNK-002 |
 
 ## 6. Revision History
 
@@ -372,6 +390,7 @@ Requirements for the viewer's behavior when operating as a child window of the O
 | 1.2 | 2026-01-22 | Engineering | Added Section 3.13 Image Management Service Requirements (SYS-IMS-001 to SYS-IMS-038) derived from library evaluation report; updated traceability matrix |
 | 1.3 | 2026-02-02 | Engineering | Added SYS-UI-011 to SYS-UI-013 (slide info UI features), SYS-IMS-039 to SYS-IMS-049 (associated images fallback, color fidelity, image conversion requirements) |
 | 1.4 | 2026-02-28 | Engineering | Added Section 3.13 Orchestrator Bridge Resilience (SYS-BRG-001 to SYS-BRG-010); renumbered IMS section to 3.14 |
+| 1.5 | 2026-12-25 | Engineering | Added Section 3.15 (SYS-FMP-001 to SYS-FMP-007 focus map, SYS-LNK-001 and SYS-LNK-002 position link) |
 
 ---
 

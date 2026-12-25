@@ -3,7 +3,7 @@
 ---
 document_id: SDS-TLS-001
 title: Digital Viewer Module — Tile Server (Image Management Service) Architecture
-version: 1.1
+version: 1.2
 status: ACTIVE
 owner: Engineering
 created_date: 2026-01-22
@@ -365,6 +365,16 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
 }
 ```
 
+### 3.10 Focus Map Router (MOD-TLS-010)
+
+| Element | Description |
+|:--------|:------------|
+| **Module** | `routes/focusmap.py` |
+| **Responsibility** | Pass on the StrixQC focus map stored for a slide |
+| **Trace to Requirements** | SYS-FMP-001, SYS-FMP-002 |
+
+The map is read from `<focus map folder>/<slide_id>.focusmap.json`. The slide must resolve first, the ID must be a plain file name, and `slide.file_bytes` in the map must equal the size of the slide file.
+
 ## 4. Data Flow
 
 ### 4.1 Tile Request Flow
@@ -514,6 +524,7 @@ spec:
 | CORS origins | `CORS_ORIGINS` | `["*"]` | Allowed origins |
 | Host | `HOST` | `0.0.0.0` | Listen address |
 | Port | `PORT` | `8000` | Listen port |
+| Focus map folder | `LARGE_IMAGE_SERVER_FOCUSMAP_DIR` | `None` | StrixQC focus maps; without it no slide has one |
 | Redis URL | `REDIS_URL` | `None` | Optional tile cache |
 
 ## 8. Traceability to Requirements
@@ -529,6 +540,7 @@ spec:
 | MOD-TLS-007 (Multi-Channel) | SYS-IMS-027, SYS-IMS-028, SYS-IMS-029, SYS-IMS-030 |
 | MOD-TLS-008 (Associated Images) | SYS-IMS-039, SYS-IMS-040, SYS-IMS-041, SYS-IMS-042, SYS-IMS-043, SYS-IMS-044, SYS-IMS-045 |
 | MOD-TLS-009 (Color Fidelity) | SYS-IMS-046, SYS-IMS-047 |
+| MOD-TLS-010 (Focus Maps) | SYS-FMP-001, SYS-FMP-002 |
 | Format Plugins | SYS-IMS-001 through SYS-IMS-009 |
 | Caching Layer | SYS-IMS-032, SYS-IMS-033, SYS-IMS-034 |
 | Deployment | SYS-IMS-038 |
@@ -570,6 +582,7 @@ spec:
 |:--------|:-----|:-------|:------------|
 | 1.0 | 2026-01-22 | Engineering | Initial Tile Server architecture derived from library evaluation |
 | 1.1 | 2026-02-02 | Engineering | Added MOD-TLS-008 (Associated Images with fallback generation), MOD-TLS-009 (Color Fidelity) |
+| 1.2 | 2026-12-25 | Engineering | Added MOD-TLS-010 (Focus Maps) |
 
 ---
 

@@ -82,6 +82,16 @@ GET /associated/{image_id}
 GET /associated/{image_id}/{name}
 ```
 
+### Focus maps
+
+```
+GET /slides/{slide_id}/focusmap
+```
+
+Answers with `<slide_id>.focusmap.json` from the folder given as `--focusmap-dir`
+(or `LARGE_IMAGE_SERVER_FOCUSMAP_DIR`), as StrixQC wrote it. 404 when there is no
+map, 409 when the map was measured on a file of another size.
+
 ### Regions
 
 ``` 

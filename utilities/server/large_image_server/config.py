@@ -113,6 +113,12 @@ class ServerSettings(BaseSettings):
         description='Filesystem root for educational slide collection (wsi_edu schema)',
     )
 
+    # Focus maps (SRS SYS-FMP-001)
+    focusmap_dir: Path | None = Field(
+        default=None,
+        description='Folder with StrixQC focus maps, one <slide ID>.focusmap.json per slide',
+    )
+
     # HMAC integrity settings (SDS-STR-001 §5.3)
     hmac_key: str | None = Field(
         default=None,

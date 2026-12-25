@@ -143,6 +143,16 @@ It opens <http://localhost:5173/> in your browser.
   `http://localhost:5173/?slide=<slide ID or file name>`, for example
   <http://localhost:5173/?slide=S26-0001_A1_S1> or
   <http://localhost:5173/?slide=KID-MED-034.ome.tif>
+- **Open a slide at a place** by adding `&box=x,y,width,height`, in pixels of
+  the scan at full resolution from the slide's top-left corner, for example
+  <http://localhost:5173/?slide=S26-0001_A1_S1&box=20480,10240,512,512>. The
+  columns `x0,y0,w,h` of a StrixQC `regions.csv` are these four numbers.
+- **Focus map.** The button at the bottom left draws a
+  [StrixQC](https://github.com/OpenPathologyFoundation/StrixQC) focus map over
+  the slide. Make the maps with StrixQC, giving the slide ID as the name
+  (`python -m strixqc.focusmap <slide file> <folder> --id S26-0001_A1_S1`), and
+  start the tile server with `--focusmap-dir <folder>`. A map made from another
+  version of the slide file is refused.
 - **The API** is described at <http://localhost:8000/docs>.
 
 ## 5. Test

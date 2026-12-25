@@ -3,7 +3,7 @@
 ---
 document_id: PURS-001
 title: Digital Viewer Module — Product & User Requirements
-version: 1.3
+version: 1.4
 status: ACTIVE
 owner: Product Management
 created_date: 2026-01-21
@@ -158,6 +158,13 @@ When launched from the Okapi orchestrator, the viewer operates as a child window
 | UN-ISP-002 | The user needs the system to remain responsive when viewing multiple slides concurrently | Multi-slide case review requires switching between slides without reloading delays | High |
 | UN-ISP-003 | The user needs tile serving to be cost-effective in cloud deployments | Healthcare organizations increasingly use cloud infrastructure; excessive storage/bandwidth costs limit adoption | High |
 
+### 4.14 Image Quality Review
+
+| ID | User Need Statement | Rationale/Clinical Justification | Priority |
+|:---|:--------------------|:---------------------------------|:---------|
+| UN-IQR-001 | The user reviewing scan quality needs to see where on a slide the image may be out of focus, over the image itself | A measurement of focus can only be judged by looking at the tissue it was made on | Medium |
+| UN-IQR-002 | The user needs to open a slide directly at a given place from a link | A list of places to check is of no use if each has to be searched for by hand | Medium |
+
 ## 5. Stakeholder Quotes
 
 > "Whatever you build — make sure I can still feel the glass. That connection to the material. Don't let the technology get in the way of the pathology."
@@ -184,6 +191,7 @@ All User Needs in this document trace forward to System Requirements in [02-SRS.
 | 1.1 | 2026-01-22 | Product Management | Added UN-IMG-001 to UN-IMG-006 (Image Format Support), UN-ISP-001 to UN-ISP-003 (Image Service Performance) derived from library evaluation report |
 | 1.2 | 2026-02-02 | Product Management | Added UN-IMG-007/008 (associated images fallback, color fidelity), UN-SIA-001/002/003 (Slide Information Access) |
 | 1.3 | 2026-02-28 | Product Management | Added UN-BRG-001 through UN-BRG-005 (Orchestrator Bridge Resilience) |
+| 1.4 | 2026-12-25 | Product Management | Added UN-IQR-001 and UN-IQR-002 (Image Quality Review) |
 
 ---
 

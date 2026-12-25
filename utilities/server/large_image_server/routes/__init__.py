@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from ..auth import jwt_bearer
 from .cases import router as cases_router
 from .deepzoom import router as deepzoom_router
+from .focusmap import router as focusmap_router
 from .metadata import router as metadata_router
 from .regions import router as regions_router
 from .tiles import router as tiles_router
@@ -16,6 +17,7 @@ api_router = APIRouter(dependencies=[Depends(jwt_bearer)])
 
 # Include all route modules
 api_router.include_router(cases_router, tags=['Cases'])
+api_router.include_router(focusmap_router, tags=['Focus maps'])
 api_router.include_router(tiles_router, tags=['Tiles'])
 api_router.include_router(deepzoom_router, tags=['DeepZoom'])
 api_router.include_router(metadata_router, tags=['Metadata'])
