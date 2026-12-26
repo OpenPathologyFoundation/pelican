@@ -299,7 +299,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | SYS-FMP-004 | The viewer shall keep each cell on the tissue it was measured on while the slide is moved, zoomed or rotated | UN-IQR-001 | Test |
 | SYS-FMP-005 | The viewer shall show a measured value, tissue without a value, and no tissue as three different things, and shall mark a value that is only a lower bound | UN-IQR-001 | Test |
 | SYS-FMP-006 | The viewer shall refuse, with a message, a map that is malformed, of an unknown version, or measured on an image of another size | UN-IQR-001 | Test |
-| SYS-FMP-007 | The viewer shall state with the map that it is an unvalidated estimate, how much tissue was measured, and when sharp areas may be hidden because the slide's typical tissue is not in focus | UN-IQR-001 | Test, Inspection |
+| SYS-FMP-007 | The viewer shall state with the map that it is an unvalidated estimate, how much tissue was measured, and, when the slide's typical tissue is not in focus, that sharper or more blurred areas may not stand out | UN-IQR-001 | Test, Inspection |
 | SYS-LNK-001 | The viewer shall open a slide at a region given in the link in full-resolution pixels | UN-IQR-002 | Test |
 | SYS-LNK-002 | The viewer shall say so when the region in a link cannot be read or lies outside the slide | UN-IQR-002 | Test |
 

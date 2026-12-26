@@ -326,7 +326,7 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-FMP-004 | SYS-FMP-004 | Compare the drawn cells with the map file at low and high zoom on two slides, and after rotation | Every cell in its place | ☐ |
 | TEST-FMP-005 | SYS-FMP-005 | Show a map with measured, unmeasured, empty and lower-bound cells | Four distinct appearances; unmeasured never in the 0 µm colour | ☐ |
 | TEST-FMP-006 | SYS-FMP-006 | Load a malformed map, a newer version and a map of another image size | Message shown; nothing drawn | ☐ |
-| TEST-FMP-007 | SYS-FMP-007 | Load a map whose baseline is not in focus | Warning that sharp areas may be hidden | ☐ |
+| TEST-FMP-007 | SYS-FMP-007 | Load a map whose baseline is not in focus | Warning that sharper or more blurred areas may not stand out | ☐ |
 | TEST-LNK-001 | SYS-LNK-001 | Open two slides with `box` and compare the view with that region of the file | Same tissue, centred | ☐ |
 | TEST-LNK-002 | SYS-LNK-002 | Open links with an unreadable box and with one outside the slide | Message shown with the whole slide | ☐ |
 

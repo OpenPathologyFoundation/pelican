@@ -243,9 +243,10 @@
           </dd>
         </dl>
 
-        {#if map.baseline.gate !== 'in_focus'}
+        {#if map.baseline.um !== null && map.baseline.gate !== 'in_focus'}
           <p class="focus-map__warning">
-            Typical tissue of this slide is not in focus. Sharp areas may be hidden in this map.
+            Typical tissue of this slide is not in focus. Most cells then show that one value, so areas that are
+            sharper or more blurred may not stand out.
           </p>
         {/if}
         {#if map.grid.window_px < map.grid.step_px}

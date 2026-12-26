@@ -501,7 +501,7 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 | RC-018-A | Map refused when the slide file or the image has another size | Protective | SYS-FMP-002, SYS-FMP-006 |
 | RC-018-B | Not offered in the orchestrated viewer; off until turned on | Inherent Safety | SYS-FMP-003 |
 | RC-018-C | Unmeasured tissue drawn in grey, never in the colour of a sharp cell; lower bounds marked | Inherent Safety | SYS-FMP-005 |
-| RC-018-D | Panel states the limits, the share measured, and when sharp areas may be hidden | Information for Safety | SYS-FMP-007 |
+| RC-018-D | Panel states the limits, the share measured, and when sharper or more blurred areas may not stand out | Information for Safety | SYS-FMP-007 |
 
 | P2 (Post-control) | Residual Risk | Acceptance |
 |:------------------|:--------------|:-----------|
