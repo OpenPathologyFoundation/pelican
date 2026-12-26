@@ -3,7 +3,7 @@
 ---
 document_id: SRS-001
 title: Digital Viewer Module — System Requirements Specification
-version: 1.5
+version: 1.6
 status: ACTIVE
 owner: Engineering
 created_date: 2026-01-21
@@ -300,6 +300,9 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | SYS-FMP-005 | The viewer shall show a measured value, tissue without a value, and no tissue as three different things, and shall mark a value that is only a lower bound | UN-IQR-001 | Test |
 | SYS-FMP-006 | The viewer shall refuse, with a message, a map that is malformed, of an unknown version, or measured on an image of another size | UN-IQR-001 | Test |
 | SYS-FMP-007 | The viewer shall state with the map that it is an unvalidated estimate, how much tissue was measured, and, when the slide's typical tissue is not in focus, that sharper or more blurred areas may not stand out | UN-IQR-001 | Test, Inspection |
+| SYS-FMP-008 | The system shall read focus maps from one configured source, a folder or the database, shall not use the other when that source has no map, and shall report a database failure as such and not as a missing map | UN-IQR-001 | Test |
+| SYS-FMP-009 | From the database the system shall show only a map measured on the slide's present file, compared by SHA-256, with an approved StrixQC method; of these the finest grid, and of equally fine ones the newest | UN-IQR-001 | Test |
+| SYS-FMP-010 | The system shall store a focus map only from the command line, unchanged, and only if its slide is known and its SHA-256 is that of the slide's present file | UN-IQR-001 | Test |
 | SYS-LNK-001 | The viewer shall open a slide at a region given in the link in full-resolution pixels | UN-IQR-002 | Test |
 | SYS-LNK-002 | The viewer shall say so when the region in a link cannot be read or lies outside the slide | UN-IQR-002 | Test |
 
@@ -391,6 +394,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.3 | 2026-02-02 | Engineering | Added SYS-UI-011 to SYS-UI-013 (slide info UI features), SYS-IMS-039 to SYS-IMS-049 (associated images fallback, color fidelity, image conversion requirements) |
 | 1.4 | 2026-02-28 | Engineering | Added Section 3.13 Orchestrator Bridge Resilience (SYS-BRG-001 to SYS-BRG-010); renumbered IMS section to 3.14 |
 | 1.5 | 2026-12-25 | Engineering | Added Section 3.15 (SYS-FMP-001 to SYS-FMP-007 focus map, SYS-LNK-001 and SYS-LNK-002 position link) |
+| 1.6 | 2026-12-26 | Engineering | Added SYS-FMP-008 to SYS-FMP-010 (focus maps in the database) |
 
 ---
 

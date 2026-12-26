@@ -118,6 +118,15 @@ class ServerSettings(BaseSettings):
         default=None,
         description='Folder with StrixQC focus maps, one <slide ID>.focusmap.json per slide',
     )
+    focusmap_db: bool = Field(
+        default=False,
+        description='Read focus maps from the database instead of a folder',
+    )
+    focusmap_methods: list[str] = Field(
+        default=[],
+        description='Approved StrixQC method fingerprints. Maps from the database that were '
+        'made with another method are not shown',
+    )
 
     # HMAC integrity settings (SDS-STR-001 §5.3)
     hmac_key: str | None = Field(

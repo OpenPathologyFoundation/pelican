@@ -3,7 +3,7 @@
 ---
 document_id: SDS-STR-001
 title: Whole Slide Image Storage — Block Storage Layout, Data Model, and Integrity Verification
-version: 0.1
+version: 0.2
 status: DRAFT
 owner: Engineering
 created_date: 2026-02-28
@@ -464,6 +464,26 @@ Why not just use the worklist `assigned_to_identity_id`? The worklist is a denor
 
 Why not encode the organizational position in the assignment table? Because it would duplicate data already in `iam.identity_roles` and create a maintenance burden — if a resident completes training and becomes an attending pathologist, their IAM role changes in one place, and all their existing case assignments automatically display the updated position without requiring a data migration in `case_pathologists`.
 
+### 4.11 Table: `slide_focus_maps`
+
+Focus maps measured by StrixQC, in `wsi` and `wsi_edu` alike. Created by Starling's migration V14.
+
+| Column | Type | Description |
+|:-------|:-----|:------------|
+| `id` | UUID | Primary key |
+| `slide_id` | UUID FK | References `slides.id`; maps are deleted with their slide |
+| `slide_sha256`, `slide_file_bytes` | VARCHAR(64), BIGINT | The slide file that was measured |
+| `map_sha256` | VARCHAR(64) | Checksum of the map as stored, checked by the database |
+| `format_version`, `strixqc_version`, `method_fingerprint`, `step_px` | | What a map is chosen by; the database checks that they agree with the map |
+| `map` | JSON | The map exactly as StrixQC wrote it. Not `JSONB`, which would rewrite the text |
+| `imported_at`, `imported_by` | TIMESTAMPTZ, VARCHAR(128) | When, and by which database role |
+
+`UNIQUE (slide_id, map_sha256)`: the same map is stored once. Rows are never updated; a new measurement is a new row. No score is stored: scores are calculated from the map.
+
+`slides.hmac` does not replace `slide_sha256`: it needs the secret key, which StrixQC does not have.
+
+---
+
 ## 5. Integrity Verification
 
 ### 5.1 HMAC Computation
@@ -704,6 +724,7 @@ The `cases.json` manifest file may be retained as a secondary human-readable dat
 | Version | Date | Author | Description |
 |:--------|:-----|:-------|:------------|
 | 0.1 | 2026-02-28 | Engineering | Initial draft |
+| 0.2 | 2026-12-26 | Engineering | Added §4.11 (focus maps) |
 
 ---
 

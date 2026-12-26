@@ -3,7 +3,7 @@
 ---
 document_id: SDS-TLS-001
 title: Digital Viewer Module — Tile Server (Image Management Service) Architecture
-version: 1.2
+version: 1.3
 status: ACTIVE
 owner: Engineering
 created_date: 2026-01-22
@@ -369,11 +369,15 @@ tile_data = source.getTile(x, y, z, frame=frame, applyStyle=False)
 
 | Element | Description |
 |:--------|:------------|
-| **Module** | `routes/focusmap.py` |
+| **Module** | `routes/focusmap.py`, `focusmap_store.py` |
 | **Responsibility** | Pass on the StrixQC focus map stored for a slide |
-| **Trace to Requirements** | SYS-FMP-001, SYS-FMP-002 |
+| **Trace to Requirements** | SYS-FMP-001, SYS-FMP-002, SYS-FMP-008 to SYS-FMP-010 |
 
-The map is read from `<focus map folder>/<slide_id>.focusmap.json`. The slide must resolve first, the ID must be a plain file name, and `slide.file_bytes` in the map must equal the size of the slide file.
+**From a folder.** The map is read from `<focus map folder>/<slide_id>.focusmap.json`. The slide must resolve first, the ID must be a plain file name, and `slide.file_bytes` in the map must equal the size of the slide file.
+
+**From the database.** The tables `wsi.slide_focus_maps` and `wsi_edu.slide_focus_maps` belong to Starling (migration V14); see SDS-STR-001 §4.11. Of the maps made with an approved method (`focusmap_methods`), the finest grid measured on the present file is shown, then the newest. The size is compared first; the SHA-256 of the slide file is computed when the size agrees and kept until the size or time of change of the file differs. The folder is not looked at. A database failure is answered with 503.
+
+**Import.** `--import-focusmaps <folder>` stores maps and exits; there is no route that stores one. It should connect as the role `focus_map_importer`, which can find slides and add maps and nothing else.
 
 ## 4. Data Flow
 
@@ -525,6 +529,8 @@ spec:
 | Host | `HOST` | `0.0.0.0` | Listen address |
 | Port | `PORT` | `8000` | Listen port |
 | Focus map folder | `LARGE_IMAGE_SERVER_FOCUSMAP_DIR` | `None` | StrixQC focus maps; without it no slide has one |
+| Focus maps from the database | `LARGE_IMAGE_SERVER_FOCUSMAP_DB` | `false` | Instead of a folder |
+| Approved focus map methods | `LARGE_IMAGE_SERVER_FOCUSMAP_METHODS` | `[]` | StrixQC method fingerprints, as a JSON list |
 | Redis URL | `REDIS_URL` | `None` | Optional tile cache |
 
 ## 8. Traceability to Requirements
@@ -583,6 +589,7 @@ spec:
 | 1.0 | 2026-01-22 | Engineering | Initial Tile Server architecture derived from library evaluation |
 | 1.1 | 2026-02-02 | Engineering | Added MOD-TLS-008 (Associated Images with fallback generation), MOD-TLS-009 (Color Fidelity) |
 | 1.2 | 2026-12-25 | Engineering | Added MOD-TLS-010 (Focus Maps) |
+| 1.3 | 2026-12-26 | Engineering | MOD-TLS-010: focus maps from the database, and their import |
 
 ---
 

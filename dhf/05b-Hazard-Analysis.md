@@ -3,7 +3,7 @@
 ---
 document_id: RMF-001
 title: Digital Viewer Module — Hazard Analysis
-version: 1.4
+version: 1.5
 status: ACTIVE
 owner: Quality Assurance
 created_date: 2026-01-21
@@ -502,10 +502,11 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 | RC-018-B | Not offered in the orchestrated viewer; off until turned on | Inherent Safety | SYS-FMP-003 |
 | RC-018-C | Unmeasured tissue drawn in grey, never in the colour of a sharp cell; lower bounds marked | Inherent Safety | SYS-FMP-005 |
 | RC-018-D | Panel states the limits, the share measured, and when sharper or more blurred areas may not stand out | Information for Safety | SYS-FMP-007 |
+| RC-018-E | From the database, only a map whose SHA-256 is that of the slide's present file, made with an approved method | Protective | SYS-FMP-009, SYS-FMP-010 |
 
 | P2 (Post-control) | Residual Risk | Acceptance |
 |:------------------|:--------------|:-----------|
-| 2 (Unlikely) | 6 (Medium) | ALARP — proposed, for QA review. The size of a file does not prove that its content is the same |
+| 2 (Unlikely) | 6 (Medium) | ALARP — proposed, for QA review. With a folder as source only the size of the file is compared, which does not prove that its content is the same |
 
 ---
 
@@ -551,6 +552,7 @@ All identified risks have been reduced to acceptable or ALARP levels. The overal
 | 1.2 | 2026-02-02 | QA | Added RISK-013 (Color Inaccuracy) with risk controls for ICC profile handling and conversion fidelity |
 | 1.3 | 2026-02-28 | QA | Added RISK-014 through RISK-017 (Orchestrator Bridge Hazards) covering bridge failure during case switch, JWT expiry during outage, popup blocker, and session service outage |
 | 1.4 | 2026-12-25 | QA | Added RISK-018 (Focus Map Misleads the Reader); ratings proposed by Engineering, for QA review |
+| 1.5 | 2026-12-26 | QA | Added RC-018-E (focus maps from the database); ratings unchanged |
 
 ---
 

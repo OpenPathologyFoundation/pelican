@@ -92,6 +92,19 @@ Answers with `<slide_id>.focusmap.json` from the folder given as `--focusmap-dir
 (or `LARGE_IMAGE_SERVER_FOCUSMAP_DIR`), as StrixQC wrote it. 404 when there is no
 map, 409 when the map was measured on a file of another size.
 
+Maps can be kept in the Starling database instead (migration V14). Import a folder
+of them, connecting as the role that can only add maps:
+
+```
+LARGE_IMAGE_SERVER_STORAGE_DB_URL=postgresql://focus_map_importer:...@host/starling_auth \
+  large_image_server --clinical-root <folder> --edu-root <folder> --import-focusmaps <maps>
+```
+
+Then start the server with `--focusmap-db` and one `--focusmap-method <fingerprint>`
+for each approved StrixQC version (`method.fingerprint` in the map) in place of
+`--focusmap-dir`. A map is shown only if its SHA-256 is that of the present slide
+file: 409 otherwise, and 503 when the database cannot be asked.
+
 ### Regions
 
 ``` 

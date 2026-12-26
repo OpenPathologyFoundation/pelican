@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: |
           # tests/test_real_slide.py opens its synthetic slide with this source.
-          pip install -e . -e sources/openslide -e "utilities/server[test]"
+          pip install -e . -e sources/openslide -e "utilities/server[db,test]"
       - name: Run tests
         working-directory: utilities/server
         # The repository's tox.ini passes --cov options, whose plugin is not in the
