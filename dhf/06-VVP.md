@@ -3,7 +3,7 @@
 ---
 document_id: VVP-001
 title: Digital Viewer Module — Verification & Validation Plan
-version: 1.4
+version: 1.5
 status: ACTIVE
 owner: Quality Assurance
 created_date: 2026-01-21
@@ -327,6 +327,9 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-FMP-005 | SYS-FMP-005 | Show a map with measured, unmeasured, empty and lower-bound cells | Four distinct appearances; unmeasured never in the 0 µm colour | ☐ |
 | TEST-FMP-006 | SYS-FMP-006 | Load a malformed map, a newer version and a map of another image size | Message shown; nothing drawn | ☐ |
 | TEST-FMP-007 | SYS-FMP-007 | Load a map whose baseline is not in focus | Warning that sharper or more blurred areas may not stand out | ☐ |
+| TEST-FMP-008 | SYS-FMP-008 | With the database as source and a map in the folder only, request the map; stop the database and request again | 404; 503 | ☐ |
+| TEST-FMP-009 | SYS-FMP-009 | Store maps of several grids, of another file and of a method not approved; replace the slide file by one of the same size | Finest approved map of the present file; 409 after the replacement | ☐ |
+| TEST-FMP-010 | SYS-FMP-010 | Import a folder twice; import a map without SHA-256, of another file and of an unknown slide | Stored once, byte for byte; the others refused with the reason | ☐ |
 | TEST-LNK-001 | SYS-LNK-001 | Open two slides with `box` and compare the view with that region of the file | Same tissue, centred | ☐ |
 | TEST-LNK-002 | SYS-LNK-002 | Open links with an unreadable box and with one outside the slide | Message shown with the whole slide | ☐ |
 
@@ -417,6 +420,7 @@ Each test execution produces:
 | 1.2 | 2026-02-02 | QA | Added TEST-UI-008 to TEST-UI-010 (slide info UI), TEST-IMS-039 to TEST-IMS-049 (associated images, color fidelity, conversion); updated risk control verification |
 | 1.3 | 2026-02-28 | QA | Added TEST-BRG-001 to TEST-BRG-010 (bridge resilience), TEST-INT-001 to TEST-INT-007 (WSI integrity), TEST-SEC-031 to TEST-SEC-038 (bridge security); added RC-014 through RC-017 to risk control verification |
 | 1.4 | 2026-12-25 | QA | Added TEST-FMP-001 to TEST-FMP-007, TEST-LNK-001 and TEST-LNK-002; added RC-018 to risk control verification |
+| 1.5 | 2026-12-26 | QA | Added TEST-FMP-008 to TEST-FMP-010 |
 
 ---
 

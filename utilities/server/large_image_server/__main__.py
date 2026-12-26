@@ -1,6 +1,7 @@
 """Command-line interface for Large Image Server."""
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -143,6 +144,31 @@ def _run_offline_command(args) -> int:
     return 0
 
 
+def _import_focusmaps(folder: Path) -> int:
+    """Run --import-focusmaps without starting the server."""
+    from . import db, focusmap_store
+    from .config import get_settings
+
+    settings = get_settings()
+    if not settings.storage_db_url:
+        print(
+            'Error: --import-focusmaps requires a database URL '
+            '(LARGE_IMAGE_SERVER_STORAGE_DB_URL or --db-url)',
+            file=sys.stderr,
+        )
+        return 1
+    if not (settings.storage_clinical_root or settings.storage_edu_root):
+        print('Error: --import-focusmaps requires --clinical-root or --edu-root', file=sys.stderr)
+        return 1
+    if not db.is_configured():
+        print("Error: install the database support: 'large-image-server[db]'", file=sys.stderr)
+        return 1
+    return focusmap_store.import_folder(
+        folder,
+        {'clinical': settings.storage_clinical_root, 'educational': settings.storage_edu_root},
+    )
+
+
 def main() -> int:
     """Main entry point for the CLI."""
     parser = argparse.ArgumentParser(
@@ -274,6 +300,27 @@ Examples:
         help='Folder with StrixQC focus maps, one <slide ID>.focusmap.json per slide',
     )
     parser.add_argument(
+        '--focusmap-db',
+        action='store_true',
+        help='Read focus maps from the database instead of a folder '
+        '(requires --db-url and --focusmap-method)',
+    )
+    parser.add_argument(
+        '--focusmap-method',
+        action='append',
+        default=None,
+        metavar='FINGERPRINT',
+        help='Approved StrixQC method fingerprint for --focusmap-db; can be given more than once',
+    )
+    parser.add_argument(
+        '--import-focusmaps',
+        type=Path,
+        default=None,
+        metavar='FOLDER',
+        help='Store the StrixQC focus maps of a folder in the database, print summary, and exit '
+        '(requires the database URL, and --clinical-root or --edu-root)',
+    )
+    parser.add_argument(
         '--hmac-key',
         type=str,
         default=None,
@@ -338,8 +385,12 @@ Examples:
         print(f'Error: Focus map folder is not a directory: {args.focusmap_dir}', file=sys.stderr)
         return 1
 
+    if args.import_focusmaps and not args.import_focusmaps.is_dir():
+        print(f'Error: Not a directory: {args.import_focusmaps}', file=sys.stderr)
+        return 1
+
     # Configure settings
-    from .config import configure_settings
+    from .config import configure_settings, get_settings
 
     config_kwargs = {
         'image_dir': args.image_dir.resolve(),
@@ -364,10 +415,30 @@ Examples:
         config_kwargs['storage_edu_root'] = args.edu_root.resolve()
     if args.focusmap_dir:
         config_kwargs['focusmap_dir'] = args.focusmap_dir.resolve()
+    if args.focusmap_db:
+        config_kwargs['focusmap_db'] = True
+    if args.focusmap_method:
+        config_kwargs['focusmap_methods'] = args.focusmap_method
     if args.hmac_key:
         config_kwargs['hmac_key'] = args.hmac_key
 
     configure_settings(**config_kwargs)
+
+    if args.import_focusmaps:
+        return _import_focusmaps(args.import_focusmaps)
+
+    settings = get_settings()
+    if settings.focusmap_db:
+        problem = None
+        if settings.focusmap_dir:
+            problem = 'Set either a focus map folder or --focusmap-db, not both'
+        elif not settings.storage_db_url:
+            problem = '--focusmap-db requires --db-url'
+        elif not settings.focusmap_methods:
+            problem = '--focusmap-db requires --focusmap-method'
+        if problem:
+            print(f'Error: {problem}', file=sys.stderr)
+            return 1
 
     # Handle offline commands (mutually exclusive with server startup)
     if args.backfill_hmac or args.verify_all or args.backfill_metadata:
@@ -386,6 +457,8 @@ Examples:
         print(f'  Educational root: {args.edu_root.resolve()}')
     if args.focusmap_dir:
         print(f'  Focus maps: {args.focusmap_dir.resolve()}')
+    if settings.focusmap_db:
+        print(f'  Focus maps: database, methods {", ".join(settings.focusmap_methods)}')
     if config_kwargs.get('hmac_key'):
         print('  HMAC: configured')
     print(f'  Server: http://{args.host}:{args.port}')
@@ -428,6 +501,10 @@ Examples:
                 _env_map['LARGE_IMAGE_SERVER_STORAGE_EDU_ROOT'] = str(args.edu_root.resolve())
             if args.focusmap_dir:
                 _env_map['LARGE_IMAGE_SERVER_FOCUSMAP_DIR'] = str(args.focusmap_dir.resolve())
+            if args.focusmap_db:
+                _env_map['LARGE_IMAGE_SERVER_FOCUSMAP_DB'] = 'true'
+            if args.focusmap_method:
+                _env_map['LARGE_IMAGE_SERVER_FOCUSMAP_METHODS'] = json.dumps(args.focusmap_method)
             if args.hmac_key:
                 _env_map['LARGE_IMAGE_SERVER_HMAC_KEY'] = args.hmac_key
 

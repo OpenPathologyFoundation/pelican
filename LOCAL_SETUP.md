@@ -152,7 +152,8 @@ It opens <http://localhost:5173/> in your browser.
   the slide. Make the maps with StrixQC, giving the slide ID as the name
   (`python -m strixqc.focusmap <slide file> <folder> --id S26-0001_A1_S1`), and
   start the tile server with `--focusmap-dir <folder>`. A map made from another
-  version of the slide file is refused.
+  version of the slide file is refused. Maps can also be kept in the database:
+  see "Focus maps" in `utilities/server/README.md`.
 - **The API** is described at <http://localhost:8000/docs>.
 
 ## 5. Test
