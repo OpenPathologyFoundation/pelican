@@ -268,6 +268,12 @@ Examples:
         '(prepended to wsi_edu.slides.relative_path from database)',
     )
     parser.add_argument(
+        '--focusmap-dir',
+        type=Path,
+        default=None,
+        help='Folder with StrixQC focus maps, one <slide ID>.focusmap.json per slide',
+    )
+    parser.add_argument(
         '--hmac-key',
         type=str,
         default=None,
@@ -327,6 +333,11 @@ Examples:
         print(f'Error: Educational root is not a directory: {args.edu_root}', file=sys.stderr)
         return 1
 
+    # Validate focusmap-dir if provided
+    if args.focusmap_dir and not args.focusmap_dir.is_dir():
+        print(f'Error: Focus map folder is not a directory: {args.focusmap_dir}', file=sys.stderr)
+        return 1
+
     # Configure settings
     from .config import configure_settings
 
@@ -351,6 +362,8 @@ Examples:
         config_kwargs['storage_clinical_root'] = args.clinical_root.resolve()
     if args.edu_root:
         config_kwargs['storage_edu_root'] = args.edu_root.resolve()
+    if args.focusmap_dir:
+        config_kwargs['focusmap_dir'] = args.focusmap_dir.resolve()
     if args.hmac_key:
         config_kwargs['hmac_key'] = args.hmac_key
 
@@ -371,6 +384,8 @@ Examples:
         print(f'  Clinical root: {args.clinical_root.resolve()}')
     if args.edu_root:
         print(f'  Educational root: {args.edu_root.resolve()}')
+    if args.focusmap_dir:
+        print(f'  Focus maps: {args.focusmap_dir.resolve()}')
     if config_kwargs.get('hmac_key'):
         print('  HMAC: configured')
     print(f'  Server: http://{args.host}:{args.port}')
@@ -411,6 +426,8 @@ Examples:
                 )
             if args.edu_root:
                 _env_map['LARGE_IMAGE_SERVER_STORAGE_EDU_ROOT'] = str(args.edu_root.resolve())
+            if args.focusmap_dir:
+                _env_map['LARGE_IMAGE_SERVER_FOCUSMAP_DIR'] = str(args.focusmap_dir.resolve())
             if args.hmac_key:
                 _env_map['LARGE_IMAGE_SERVER_HMAC_KEY'] = args.hmac_key
 

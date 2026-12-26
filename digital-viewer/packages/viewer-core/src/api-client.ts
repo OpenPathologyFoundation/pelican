@@ -317,6 +317,11 @@ export class TileServerClient {
     return this.fetch(`/slides/${encodeURIComponent(slideId)}/associated`);
   }
 
+  /** Get the StrixQC focus map of a slide, unchecked: see parseFocusMap (SRS SYS-FMP-001) */
+  async getSlideFocusMap(slideId: string): Promise<unknown> {
+    return this.fetch<unknown>(`/slides/${encodeURIComponent(slideId)}/focusmap`);
+  }
+
   // ============ Image/Tile Endpoints ============
 
   /** Get slide metadata */

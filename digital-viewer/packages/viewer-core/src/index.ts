@@ -57,6 +57,12 @@ export {
   resetMeasurementState,
 } from './stores/measurement';
 
+// Focus maps (SRS SYS-FMP-*)
+export { parseFocusMap, type FocusMap } from './focus-map';
+
+// Links to a place on a slide (SRS SYS-LNK-*)
+export { parseRegion, type SlideRegion } from './region-link';
+
 // Bookmark stores (SRS UN-WFL-001)
 export {
   bookmarks,

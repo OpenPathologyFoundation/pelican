@@ -3,7 +3,7 @@
 ---
 document_id: SDS-VWR-001
 title: Digital Viewer Module — Viewer Core Architecture
-version: 1.0
+version: 1.1
 status: ACTIVE
 owner: Engineering
 created_date: 2026-01-21
@@ -82,6 +82,20 @@ This document specifies the software architecture for the Viewer Core, including
 - Direct control for same-browser scenarios
 - `postMessage()` for deterministic synchronization
 - WebSocket (Session Awareness) for cross-browser coordination
+
+### 3.4 Focus Map Layer
+
+**Decision**: One canvas inside OpenSeadragon's own canvas element, redrawn on its `update-viewport` event (`FocusMapLayer.svelte`, `focus-map.ts`)
+
+**Rationale**:
+- Drawn in the same frame as the tiles, so the map does not trail the tissue while the slide moves
+- Below the navigator and the buttons, and takes no pointer events
+- The map's size is compared with the image that is open, not with metadata that may belong to another slide
+- Off unless the host sets `enableFocusMap`; the orchestrated viewer does not
+
+### 3.5 Position Link
+
+**Decision**: `?slide=<ID>&box=x,y,width,height` in level-0 pixels (`region-link.ts`), used once, for the slide in the link
 
 ## 4. Data Model
 
@@ -276,12 +290,15 @@ User clicks different case in Case Context
 | Measurement engine | SYS-MSR-001, SYS-MSR-002, SYS-MSR-003 | RC-003 |
 | Calibration display | SYS-MSR-004, SYS-MSR-005, SYS-DXM-003 | RC-003 |
 | DX Mode measurement block | SYS-MSR-007 | RC-003 |
+| Focus map layer | SYS-FMP-003, SYS-FMP-004, SYS-FMP-005, SYS-FMP-006, SYS-FMP-007 | RC-018 |
+| Position link | SYS-LNK-001, SYS-LNK-002 | — |
 
 ## 9. Revision History
 
 | Version | Date | Author | Description |
 |:--------|:-----|:-------|:------------|
 | 1.0 | 2026-01-21 | Engineering | Initial viewer architecture |
+| 1.1 | 2026-12-25 | Engineering | Added focus map layer (3.4) and position link (3.5) |
 
 ---
 

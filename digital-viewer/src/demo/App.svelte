@@ -8,6 +8,10 @@
    * Direct slide mode: add ?slide=FILENAME to the URL to bypass
    * the case search and load a single image file directly.
    * Example: http://localhost:5173/?slide=KID-MED-034.ome.tif
+   *
+   * Add &box=x,y,width,height to open it at a place, in full-resolution
+   * pixels from the top-left corner of the slide.
+   * Example: http://localhost:5173/?slide=KID-MED-034.ome.tif&box=2048,4096,512,512
    */
 
   import { PathologyViewer } from '@pathology/viewer-core';
@@ -16,7 +20,9 @@
   const TILE_SERVER_URL = import.meta.env.VITE_TILE_SERVER_URL || '/api';
 
   // Direct slide mode: ?slide=filename bypasses case search
-  const directSlideId = new URLSearchParams(window.location.search).get('slide');
+  const query = new URLSearchParams(window.location.search);
+  const directSlideId = query.get('slide');
+  const directRegion = query.get('box');
 
   /** State */
   let diagnosticMode = $state(false);
@@ -67,6 +73,8 @@
     <PathologyViewer
       tileServerUrl={TILE_SERVER_URL}
       directSlideId={directSlideId}
+      directRegion={directRegion}
+      enableFocusMap
       enableDiagnosticMode={diagnosticMode}
       enablePrivacyMode={privacyMode}
       oncasechange={handleCaseChange}
