@@ -288,8 +288,8 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-BRG-002 | SYS-BRG-002 | Simulate bridge disconnection; verify viewer operates with last valid JWT for API calls | Annotation save succeeds; tile requests succeed until JWT expires | ☐ |
 | TEST-BRG-003 | SYS-BRG-003 | Simulate bridge degradation; inspect viewer UI | Amber indicator (≤24px height) visible in viewer header area | ☐ |
 | TEST-BRG-004 | SYS-BRG-004 | Compare viewer UI in degraded vs fully disconnected states | Distinct visual indicators for DEGRADED (amber) vs DISCONNECTED (red/grey) | ☐ |
-| TEST-BRG-005 | SYS-BRG-005 | Disconnect bridge; restore with matching case context | Silent resync; no user prompt; degradation indicator clears | ☐ |
-| TEST-BRG-006 | SYS-BRG-006 | Disconnect bridge; restore with different case context | User confirmation prompt appears before any case switch | ☐ |
+| TEST-BRG-005 | SYS-BRG-005 | Reload the orchestrator with the same case (also after more than 60 s without it); `orchestrator-bridge.test.ts` | Silent resync; same slide and position; warning clears | ☐ |
+| TEST-BRG-006 | SYS-BRG-006 | Reload the orchestrator on a different case; `orchestrator-bridge.test.ts` | Viewer keeps its case; the orchestrator names it and asks before any switch | ☐ |
 | TEST-BRG-007 | SYS-BRG-007 | Allow JWT to expire during bridge outage; verify viewer behavior | Non-blocking banner with guidance; no abrupt closure; cached tiles remain viewable | ☐ |
 | TEST-BRG-008 | SYS-BRG-008 | Inspect viewer code and runtime for localStorage/sessionStorage JWT usage | No JWT or authentication data found in any browser storage API | ☐ |
 | TEST-BRG-009 | SYS-BRG-009 | Disconnect Session Awareness Service; verify FDP Layer 1 | Focus declaration banner, persistent header, and DX mode all function without Layer 2 | ☐ |
@@ -421,6 +421,7 @@ Each test execution produces:
 | 1.3 | 2026-02-28 | QA | Added TEST-BRG-001 to TEST-BRG-010 (bridge resilience), TEST-INT-001 to TEST-INT-007 (WSI integrity), TEST-SEC-031 to TEST-SEC-038 (bridge security); added RC-014 through RC-017 to risk control verification |
 | 1.4 | 2026-12-25 | QA | Added TEST-FMP-001 to TEST-FMP-007, TEST-LNK-001 and TEST-LNK-002; added RC-018 to risk control verification |
 | 1.5 | 2026-12-26 | QA | Added TEST-FMP-008 to TEST-FMP-010 |
+| 1.6 | 2026-12-27 | QA | TEST-BRG-005 and TEST-BRG-006 follow the reconnect as built |
 
 ---
 

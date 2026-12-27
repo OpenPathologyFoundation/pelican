@@ -598,7 +598,10 @@
   {#if $orchestratorState === 'ended'}
     <ErrorOverlay type="auth-expired" message="Session ended by workstation" />
   {:else if $orchestratorState === 'lost'}
-    <ErrorOverlay type="service-unavailable" message="Connection to workstation lost" />
+    <div class="reconnecting-banner lost" role="alert">
+      Not connected to Starling. It may be showing another case.
+      {#if $authExpired}Access has expired: parts not yet loaded stay blank.{/if}
+    </div>
   {:else if $orchestratorState === 'disconnected'}
     <div class="reconnecting-banner">
       <span class="reconnecting-dot"></span>
@@ -695,6 +698,12 @@
     font-size: 0.85rem;
     font-weight: 500;
     backdrop-filter: blur(4px);
+  }
+
+  .reconnecting-banner.lost {
+    background: rgba(127, 29, 29, 0.9);
+    border-bottom-color: #ef4444;
+    color: #fff;
   }
 
   .reconnecting-dot {

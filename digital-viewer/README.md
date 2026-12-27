@@ -324,7 +324,7 @@ The orchestrated entry point mounts `src/orchestrated/App.svelte`, which:
 3. Mounts `PathologyViewer` with the received configuration
 4. Forwards token refreshes to the `authToken` store
 5. Handles case changes by remounting PathologyViewer via Svelte `{#key}`
-6. Shows lifecycle overlays (session ended, connection lost, reconnecting)
+6. Reconnects after Starling was reloaded, keeping case, slide and position; removes the slides when the session ends
 7. Reports audit events (case opened, slide viewed, case closed) back to orchestrator
 
 ### Lifecycle Overlays
@@ -335,8 +335,8 @@ When the orchestrator disconnects or ends, the viewer shows appropriate overlays
 |-------------|-----------------|
 | `waiting` | "Waiting for workstation..." spinner |
 | `connected` | Normal viewer operation |
-| `disconnected` | Yellow "Reconnecting..." banner (viewer still usable) |
-| `lost` | Full "Connection Lost" overlay (>60s without heartbeat) |
+| `disconnected` | Yellow "Reconnecting..." banner (viewer still usable); the viewer says `viewer:hello` until Starling answers |
+| `lost` | Red "Not connected to Starling" banner, viewer still usable (>60s without heartbeat, or Starling closed). Still recovers |
 | `ended` | "Session Ended" overlay (orchestrator sent logout) |
 
 ### Running in Orchestrated Mode

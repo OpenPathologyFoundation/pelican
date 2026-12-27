@@ -10,7 +10,7 @@
    * 2. Wait for orchestrator:init with JWT + case details
    * 3. Mount PathologyViewer with received config
    * 4. Forward token refreshes, case changes, and audit events
-   * 5. Show lifecycle overlays on disconnection/loss/logout
+   * 5. Keep the slides on disconnection, with a warning; remove them on logout
    */
 
   import { onMount, onDestroy } from 'svelte';
@@ -111,6 +111,8 @@
 
     // Handle token refresh
     bridge.onTokenRefresh((token) => {
+      // Also for API requests, and for the viewer that a case change mounts
+      if (viewerConfig) viewerConfig.token = token;
       authToken.set(token);
       authExpired.set(false);
       scheduleTokenExpiryDetection(token);
@@ -124,7 +126,12 @@
 
     // Handle logout
     bridge.onLogout(() => {
-      // State change is handled by onStateChange
+      // onStateChange shows the end; nothing of the session is kept
+      if (tokenExpiryTimeout) clearTimeout(tokenExpiryTimeout);
+      viewerConfig = null;
+      currentCaseId = null;
+      currentAccession = null;
+      authToken.set(null);
     });
 
     // Handle focus state
@@ -217,26 +224,8 @@
       <p>The workstation session has been closed.</p>
       <p class="lifecycle-hint">You can close this window.</p>
     </div>
-  {:else if bridgeState === 'lost'}
-    <!-- Orchestrator gone for > 60 seconds -->
-    <div class="lifecycle-overlay lost">
-      <div class="lifecycle-icon">
-        <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-        </svg>
-      </div>
-      <h2>Connection Lost</h2>
-      <p>Unable to reach the workstation. Please return to the worklist.</p>
-    </div>
   {:else if viewerConfig}
-    <!-- Connected or temporarily disconnected — show viewer -->
-
-    {#if bridgeState === 'disconnected'}
-      <div class="reconnecting-banner">
-        <span class="reconnecting-dot"></span>
-        Reconnecting to workstation...
-      </div>
-    {/if}
+    <!-- Connected or not: the slides stay. Viewer.svelte shows the warnings, below the patient header. -->
 
     {#key currentCaseId}
       <PathologyViewer
@@ -332,10 +321,6 @@
     color: #6b7280;
   }
 
-  .lifecycle-overlay.lost .lifecycle-icon {
-    color: #ef4444;
-  }
-
   .lifecycle-overlay h2 {
     font-size: 1.5rem;
     font-weight: 600;
@@ -344,10 +329,6 @@
 
   .lifecycle-overlay.ended h2 {
     color: #9ca3af;
-  }
-
-  .lifecycle-overlay.lost h2 {
-    color: #fca5a5;
   }
 
   .lifecycle-overlay p {
@@ -360,38 +341,6 @@
     font-size: 0.8rem !important;
     color: #555 !important;
     margin-top: 8px !important;
-  }
-
-  /* Reconnecting banner */
-  .reconnecting-banner {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: rgba(234, 179, 8, 0.15);
-    border-bottom: 1px solid rgba(234, 179, 8, 0.3);
-    color: #eab308;
-    font-size: 0.85rem;
-    font-weight: 500;
-  }
-
-  .reconnecting-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #eab308;
-    animation: pulse-dot 1.5s ease-in-out infinite;
-  }
-
-  @keyframes pulse-dot {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
   }
 
   /* Blur overlay — dims viewer when orchestrator navigates away from the case */

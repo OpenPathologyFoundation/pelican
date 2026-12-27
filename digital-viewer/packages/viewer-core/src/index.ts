@@ -128,6 +128,8 @@ export type {
   OrchestratorMessage,
   ViewerMessage,
   InitPayload,
+  ReconnectPayload,
+  ViewerHelloPayload,
   ViewerAuditEvent,
   ViewerMode,
 } from './types/orchestrator-messages';
