@@ -188,6 +188,7 @@ Requirements for the viewer's behavior when operating as a child window of the O
 
 | SYS-BRG-011 | The viewer shall confirm a case switch asked by the orchestrator only after the slides and the patient identification of the previous case are removed. It shall confirm a repeated request again, and shall not confirm a switch that failed. | UN-BRG-002, UN-SAF-005 | Test |
 | SYS-BRG-012 | The viewer shall tell the orchestrator when the user changes the case inside the viewer, and when a case cannot be loaded. | UN-BRG-002 | Test |
+| SYS-BRG-013 | The viewer shall keep each audit event in memory until the orchestrator confirms that it is stored, and send unconfirmed events again after a reconnect. When its window closes or its session ends, it shall deliver unconfirmed events to the server directly, for the user it was opened for. | UN-BRG-003 | Test |
 
 ### 3.14 Image Management Service Requirements (Tile Server)
 
@@ -381,7 +382,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | UN-SIA-003 | SYS-UI-012, SYS-UI-013 |
 | UN-BRG-001 | SYS-BRG-001, SYS-BRG-002, SYS-BRG-009 |
 | UN-BRG-002 | SYS-BRG-003, SYS-BRG-004, SYS-BRG-011, SYS-BRG-012 |
-| UN-BRG-003 | SYS-BRG-005, SYS-BRG-006 |
+| UN-BRG-003 | SYS-BRG-005, SYS-BRG-006, SYS-BRG-013 |
 | UN-BRG-004 | SYS-BRG-007, SYS-BRG-008 |
 | UN-BRG-005 | SYS-BRG-009, SYS-BRG-010 |
 | UN-IQR-001 | SYS-FMP-001, SYS-FMP-002, SYS-FMP-003, SYS-FMP-004, SYS-FMP-005, SYS-FMP-006, SYS-FMP-007 |
@@ -400,6 +401,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.6 | 2026-12-26 | Engineering | Added SYS-FMP-008 to SYS-FMP-010 (focus maps in the database) |
 | 1.7 | 2026-12-27 | Engineering | SYS-BRG-005 and SYS-BRG-006: reconnect as built; confirmation of a case mismatch is in the orchestrator |
 | 1.8 | 2026-12-27 | Engineering | Added SYS-BRG-011 (confirmed case switch) and SYS-BRG-012 (case changed in the viewer, or not loaded) |
+| 1.9 | 2026-12-28 | Engineering | Added SYS-BRG-013 (audit events kept until stored) |
 
 ---
 

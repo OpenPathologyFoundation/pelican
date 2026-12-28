@@ -301,6 +301,8 @@ bridge.sendAuditEvent({
 });
 ```
 
+If the orchestrator passes an `auditEndpoint` in `orchestrator:init`, the bridge gives each event an ID and keeps it in memory until `orchestrator:audit-ack` confirms it. Unconfirmed events are sent again after a reconnect and every 30 seconds, and go directly to `auditEndpoint` when the window closes or the session ends. Without an `auditEndpoint` each event is sent once.
+
 ## ErrorOverlay Component
 
 The `ErrorOverlay` component displays full-screen error states within the viewer. It handles both viewer-specific errors and orchestrator lifecycle states:

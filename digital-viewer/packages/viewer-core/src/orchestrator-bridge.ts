@@ -11,6 +11,7 @@
  * - Confirm a case change once the previous case is gone (SYS-BRG-011)
  * - Detect orchestrator gone (heartbeat timeout) → warnings
  * - Find the orchestrator again after its page was reloaded (SYS-BRG-005)
+ * - Keep audit events until the orchestrator confirms that they are stored (SYS-BRG-013)
  *
  * Usage:
  *   const bridge = new OrchestratorBridge();
@@ -33,6 +34,21 @@ import {
 
 export type BridgeState = 'waiting' | 'connected' | 'disconnected' | 'lost' | 'ended';
 
+/** Unconfirmed audit events are sent again after this time */
+const AUDIT_RESEND_MS = 30000;
+/** Browsers accept 64 KB from a page that is closing; an event takes about 300 bytes */
+const AUDIT_CLOSING_MAX = 150;
+
+/** A random UUID. `crypto.randomUUID` is missing on pages served without HTTPS. */
+function newEventId(): string {
+	if (crypto.randomUUID) return crypto.randomUUID();
+	const b = crypto.getRandomValues(new Uint8Array(16));
+	b[6] = (b[6] & 0x0f) | 0x40;
+	b[8] = (b[8] & 0x3f) | 0x80;
+	const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+	return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
 type CaseChangeHandler = (caseId: string, accession: string) => unknown;
 
 export class OrchestratorBridge {
@@ -51,6 +67,13 @@ export class OrchestratorBridge {
 	private caseDisputed = false;
 	private channel: BroadcastChannel | null = null;
 
+	/** Set if the orchestrator confirms audit events */
+	private auditEndpoint: string | null = null;
+	/** Audit events not confirmed yet, in memory only (SYS-BRG-008) */
+	private unconfirmed: Map<string, ViewerAuditEvent> = new Map();
+	private lastAuditSend = 0;
+	private readonly pageHideHandler = () => this.deliverUnconfirmed();
+
 	// Message handler
 	private messageHandler: ((event: MessageEvent) => void) | null = null;
 
@@ -66,6 +89,8 @@ export class OrchestratorBridge {
 	initialize(): void {
 		this.messageHandler = (event: MessageEvent) => this.handleMessage(event);
 		window.addEventListener('message', this.messageHandler);
+
+		window.addEventListener('pagehide', this.pageHideHandler);
 
 		// A reloaded orchestrator asks here. An event also arrives promptly when
 		// this window is covered and the browser has slowed its timers.
@@ -140,12 +165,15 @@ export class OrchestratorBridge {
 		});
 	}
 
-	/** Send audit event to orchestrator (proxied to backend) */
+	/** Send audit event to orchestrator (proxied to backend). It is kept until confirmed. */
 	sendAuditEvent(event: ViewerAuditEvent): void {
-		this.sendToOrchestrator({
-			type: 'viewer:audit-event',
-			payload: event,
-		});
+		const eventId = event.eventId ?? newEventId();
+		const payload = { ...event, eventId };
+		if (this.auditEndpoint) {
+			if (this.unconfirmed.size === 0) this.lastAuditSend = Date.now();
+			this.unconfirmed.set(eventId, payload);
+		}
+		this.sendToOrchestrator({ type: 'viewer:audit-event', payload });
 	}
 
 	/** Get current bridge state */
@@ -159,6 +187,7 @@ export class OrchestratorBridge {
 			window.removeEventListener('message', this.messageHandler);
 			this.messageHandler = null;
 		}
+		window.removeEventListener('pagehide', this.pageHideHandler);
 		this.channel?.close();
 		this.channel = null;
 		this.stopHeartbeatCheck();
@@ -221,6 +250,9 @@ export class OrchestratorBridge {
 			case 'orchestrator:case-change':
 				void this.handleCaseChange(message.payload.caseId, message.payload.accession);
 				break;
+			case 'orchestrator:audit-ack':
+				for (const eventId of message.payload.eventIds) this.unconfirmed.delete(eventId);
+				break;
 			case 'orchestrator:focus':
 				for (const handler of this.focusHandlers) {
 					handler(message.payload.state);
@@ -248,6 +280,7 @@ export class OrchestratorBridge {
 			mode: payload.mode ?? 'clinical',
 		};
 		this.caseDisputed = false;
+		this.auditEndpoint = payload.auditEndpoint ?? null;
 
 		this.setState('connected');
 		this.startHeartbeatCheck();
@@ -277,8 +310,10 @@ export class OrchestratorBridge {
 
 		this.caseDisputed = false;
 		this.lastHeartbeat = Date.now();
+		this.auditEndpoint = payload.auditEndpoint ?? null;
 		this.setState('connected');
 		this.handleTokenRefresh(payload.token);
+		this.resendUnconfirmed();
 	}
 
 	private handleTokenRefresh(token: string): void {
@@ -309,6 +344,8 @@ export class OrchestratorBridge {
 
 	private handleLogout(): void {
 		this.stopHeartbeatCheck();
+		this.deliverUnconfirmed();
+		this.unconfirmed.clear();
 		this.context = null;
 		this.setState('ended');
 
@@ -332,6 +369,39 @@ export class OrchestratorBridge {
 		});
 	}
 
+	private resendUnconfirmed(): void {
+		this.lastAuditSend = Date.now();
+		for (const payload of this.unconfirmed.values()) {
+			this.sendToOrchestrator({ type: 'viewer:audit-event', payload });
+		}
+	}
+
+	/**
+	 * Last chance, when this window closes or its session ends: hand the
+	 * unconfirmed events to the server directly. The server stores each event once,
+	 * and refuses them if another user has signed in.
+	 */
+	private deliverUnconfirmed(): void {
+		if (!this.auditEndpoint || !this.context || this.unconfirmed.size === 0) return;
+		const url = new URL(this.auditEndpoint, window.location.href);
+		if (url.origin !== window.location.origin) return;
+
+		const csrf = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+		void fetch(url, {
+			method: 'POST',
+			credentials: 'same-origin',
+			keepalive: true,
+			headers: {
+				'Content-Type': 'application/json',
+				...(csrf ? { 'X-XSRF-TOKEN': decodeURIComponent(csrf[1]) } : {}),
+			},
+			body: JSON.stringify({
+				userId: this.context.userId,
+				events: [...this.unconfirmed.values()].slice(0, AUDIT_CLOSING_MAX),
+			}),
+		}).catch(() => {});
+	}
+
 	private startHeartbeatCheck(): void {
 		this.stopHeartbeatCheck();
 		this.lastHeartbeat = Date.now();
@@ -341,6 +411,9 @@ export class OrchestratorBridge {
 			const orchestratorClosed = !window.opener || window.opener.closed;
 
 			if (elapsed > this.HEARTBEAT_TIMEOUT_MS || this.caseDisputed) this.sayHello();
+			if (this.state === 'connected' && this.unconfirmed.size > 0 && Date.now() - this.lastAuditSend > AUDIT_RESEND_MS) {
+				this.resendUnconfirmed();
+			}
 
 			if (elapsed > this.HEARTBEAT_LOST_MS || orchestratorClosed) {
 				// Gone for long, or its window is closed (SYS-BRG-004). Slides stay visible.

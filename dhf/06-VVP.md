@@ -296,6 +296,7 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-BRG-010 | SYS-BRG-010 | Disconnect Session Awareness Service; verify viewer degradation | Session service features gracefully disabled; no crash; reconnection attempted | ☐ |
 | TEST-BRG-011 | SYS-BRG-011 | Switch the case from the orchestrator, also with a case that cannot be loaded; `orchestrator-bridge.test.ts` | Confirmed once the previous slides and patient header are gone; not confirmed after a failure | ☐ |
 | TEST-BRG-012 | SYS-BRG-012 | Change the case with the search in the viewer; `orchestrator-bridge.test.ts` | The orchestrator names the new case and does not call the previous one active | ☐ |
+| TEST-BRG-013 | SYS-BRG-013 | Change slides while the orchestrator is reloading, away or closed, then bring it back or close the viewer; `orchestrator-bridge.test.ts` | Every event is stored once, under the right user | ☐ |
 
 ### 4.23 WSI Image Integrity (SDS-STR-001 §5, SC-034 to SC-037)
 
@@ -425,6 +426,7 @@ Each test execution produces:
 | 1.5 | 2026-12-26 | QA | Added TEST-FMP-008 to TEST-FMP-010 |
 | 1.6 | 2026-12-27 | QA | TEST-BRG-005 and TEST-BRG-006 follow the reconnect as built |
 | 1.7 | 2026-12-27 | QA | Added TEST-BRG-011 and TEST-BRG-012; RC-014-D now verified by them |
+| 1.8 | 2026-12-28 | QA | Added TEST-BRG-013 |
 
 ---
 
