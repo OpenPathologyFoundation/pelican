@@ -110,6 +110,8 @@
     userId?: string | null;
     /** Callback when case changes */
     oncasechange?: (data: { caseId: string; caseDetails: CaseDetails }) => void;
+    /** Callback when a case could not be loaded */
+    oncaseerror?: (data: { caseId: string }) => void;
     /** Callback when slide changes */
     onslidechange?: (data: { slideId: string; slide: SlideInfo }) => void;
     /** Callback when DX mode changes */
@@ -134,6 +136,7 @@
     sessionServiceUrl = null,
     userId = null,
     oncasechange,
+    oncaseerror,
     onslidechange,
     ondxmodechange,
     onsessionwarning,
@@ -147,6 +150,12 @@
   let leftPanelCollapsed = $state(false);
   let showSettings = $state(false);
   let currentCaseSource = $state<CaseSource>((() => initialCaseSource)());
+
+  /** Case that could not be loaded, for the message in place of the slides */
+  let failedCaseId = $state<string | null>(null);
+
+  /** Number of the latest load; an older one that finishes late is dropped */
+  let latestLoad = 0;
 
   /** Case switch dialog state */
   let showSwitchDialog = $state(false);
@@ -208,8 +217,11 @@
 
   /** Load case by ID with source tracking (SRS SYS-DXM-001) */
   async function loadCase(caseId: string, source: CaseSource = 'search'): Promise<void> {
+    const thisLoad = ++latestLoad;
+    failedCaseId = null;
     try {
       const caseDetails = await client.getCase(caseId);
+      if (thisLoad !== latestLoad) return;
 
       // Track case source for DX mode determination
       currentCaseSource = source;
@@ -262,6 +274,9 @@
       }
     } catch (error) {
       console.error('Failed to load case:', error);
+      if (thisLoad !== latestLoad) return;
+      failedCaseId = caseId;
+      oncaseerror?.({ caseId });
     }
   }
 
@@ -448,6 +463,11 @@
   });
 
   onDestroy(() => {
+    // The next case must not appear under this patient's name, nor this one's late answer over it
+    latestLoad++;
+    caseContext.set(null);
+    currentSlideId.set(null);
+
     // Track case closed when component is destroyed (Tier 2 workflow telemetry)
     if (currentCase) {
       trackCaseClosed(currentCase.caseId);
@@ -713,6 +733,9 @@
           {#if currentCase}
             <span class="pathology-viewer__no-slide-icon">📋</span>
             <p>Select a slide from the gallery</p>
+          {:else if failedCaseId}
+            <span class="pathology-viewer__no-slide-icon">⚠</span>
+            <p role="alert">Case {failedCaseId} could not be loaded. Reload this window to try again.</p>
           {:else}
             <span class="pathology-viewer__no-slide-icon">🔍</span>
             <p>Search for a case to view slides</p>

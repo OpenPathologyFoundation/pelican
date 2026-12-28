@@ -13,7 +13,7 @@
    * 5. Keep the slides on disconnection, with a warning; remove them on logout
    */
 
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { PathologyViewer } from '@pathology/viewer-core';
   import { OrchestratorBridge, type BridgeState } from '@pathology/viewer-core';
   import type { InitPayload, ViewerAuditEvent, ViewerMode } from '@pathology/viewer-core';
@@ -31,7 +31,10 @@
   /** Bridge connection state */
   let bridgeState = $state<BridgeState>('waiting');
 
-  /** Current case ID (may change via orchestrator:case-change) */
+  /** Counts the cases the orchestrator opened: each gets a fresh PathologyViewer */
+  let caseOpening = $state(0);
+
+  /** Current case ID (may change via orchestrator:case-change, or in the viewer's own search) */
   let currentCaseId = $state<string | null>(null);
 
   /** Current accession number */
@@ -119,9 +122,14 @@
     });
 
     // Handle case change
-    bridge.onCaseChange((caseId, accession) => {
-      currentCaseId = caseId;
-      currentAccession = accession;
+    bridge.onCaseChange(async (caseId, accession) => {
+      if (caseId !== currentCaseId) {
+        currentCaseId = caseId;
+        currentAccession = accession;
+        caseOpening++;
+      }
+      // The switch is confirmed when this returns: the previous case has left the page
+      await tick();
     });
 
     // Handle logout
@@ -161,6 +169,12 @@
   function handleCaseChange(data: { caseId: string; caseDetails: unknown }): void {
     if (!bridge) return;
 
+    // The case may have been changed with the viewer's own search
+    if (data.caseId !== currentCaseId) {
+      currentCaseId = data.caseId;
+      currentAccession = data.caseId;
+    }
+
     // Count slides from the case details
     const details = data.caseDetails as { slides?: unknown[] };
     const slideCount = details?.slides?.length ?? 0;
@@ -174,6 +188,11 @@
       occurredAt: new Date().toISOString(),
       metadata: { slideCount },
     });
+  }
+
+  /** Handle a case that cannot be loaded — the orchestrator shows it too */
+  function handleCaseError(data: { caseId: string }): void {
+    bridge?.sendError('CASE_LOAD_FAILED', `Case ${data.caseId} could not be loaded. Reload the viewer window to try again.`);
   }
 
   /** Handle slide change — send audit event to orchestrator */
@@ -227,7 +246,7 @@
   {:else if viewerConfig}
     <!-- Connected or not: the slides stay. Viewer.svelte shows the warnings, below the patient header. -->
 
-    {#key currentCaseId}
+    {#key caseOpening}
       <PathologyViewer
         tileServerUrl={viewerConfig.tileServerUrl}
         accessToken={viewerConfig.token}
@@ -237,6 +256,7 @@
         sessionServiceUrl={viewerConfig.sessionServiceUrl}
         userId={viewerConfig.userId}
         oncasechange={handleCaseChange}
+        oncaseerror={handleCaseError}
         onslidechange={handleSlideChange}
       />
     {/key}
@@ -249,7 +269,7 @@
           </svg>
           <span>Viewer paused</span>
           <span class="blur-overlay__hint">
-            {viewerMode === 'educational' ? 'Return to the teaching case to continue' : 'Return to the case to continue'}
+            {viewerMode === 'educational' ? 'Return to the teaching case to continue' : `Open case ${currentCaseId} in Starling to continue`}
           </span>
         </div>
       </div>

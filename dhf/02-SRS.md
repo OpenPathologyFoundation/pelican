@@ -186,6 +186,9 @@ Requirements for the viewer's behavior when operating as a child window of the O
 | SYS-BRG-009 | The viewer's FDP Layer 1 (focus declaration, persistent header, diagnostic mode banner) shall function identically in bridged and standalone modes. Bridge availability shall not affect focus safety controls. | UN-BRG-005 | Test |
 | SYS-BRG-010 | The viewer's FDP Layer 2 (Session Awareness Service integration) shall degrade gracefully: if the WebSocket connection to the session service fails, multi-case warnings shall be disabled with no impact on Layer 1 or core viewer functions. | UN-BRG-005 | Test |
 
+| SYS-BRG-011 | The viewer shall confirm a case switch asked by the orchestrator only after the slides and the patient identification of the previous case are removed. It shall confirm a repeated request again, and shall not confirm a switch that failed. | UN-BRG-002, UN-SAF-005 | Test |
+| SYS-BRG-012 | The viewer shall tell the orchestrator when the user changes the case inside the viewer, and when a case cannot be loaded. | UN-BRG-002 | Test |
+
 ### 3.14 Image Management Service Requirements (Tile Server)
 
 #### 3.14.1 Image Format Support
@@ -377,7 +380,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | UN-SIA-002 | SYS-UI-011 |
 | UN-SIA-003 | SYS-UI-012, SYS-UI-013 |
 | UN-BRG-001 | SYS-BRG-001, SYS-BRG-002, SYS-BRG-009 |
-| UN-BRG-002 | SYS-BRG-003, SYS-BRG-004 |
+| UN-BRG-002 | SYS-BRG-003, SYS-BRG-004, SYS-BRG-011, SYS-BRG-012 |
 | UN-BRG-003 | SYS-BRG-005, SYS-BRG-006 |
 | UN-BRG-004 | SYS-BRG-007, SYS-BRG-008 |
 | UN-BRG-005 | SYS-BRG-009, SYS-BRG-010 |
@@ -396,6 +399,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.5 | 2026-12-25 | Engineering | Added Section 3.15 (SYS-FMP-001 to SYS-FMP-007 focus map, SYS-LNK-001 and SYS-LNK-002 position link) |
 | 1.6 | 2026-12-26 | Engineering | Added SYS-FMP-008 to SYS-FMP-010 (focus maps in the database) |
 | 1.7 | 2026-12-27 | Engineering | SYS-BRG-005 and SYS-BRG-006: reconnect as built; confirmation of a case mismatch is in the orchestrator |
+| 1.8 | 2026-12-27 | Engineering | Added SYS-BRG-011 (confirmed case switch) and SYS-BRG-012 (case changed in the viewer, or not loaded) |
 
 ---
 

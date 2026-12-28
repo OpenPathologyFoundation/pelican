@@ -100,6 +100,7 @@ export type ViewerMessage =
 	| { type: 'viewer:ready'; payload: Record<string, never> }
 	| { type: 'viewer:hello'; payload: ViewerHelloPayload }
 	| { type: 'viewer:heartbeat-ack'; payload: { timestamp: number } }
+	| { type: 'viewer:case-change-ack'; payload: { caseId: string; accession: string } }
 	| { type: 'viewer:case-loaded'; payload: { caseId: string; slideCount: number } }
 	| { type: 'viewer:error'; payload: { code: string; message: string } }
 	| { type: 'viewer:audit-event'; payload: ViewerAuditEvent };

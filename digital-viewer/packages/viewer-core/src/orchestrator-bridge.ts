@@ -8,6 +8,7 @@
  * - Listen for orchestrator messages with origin validation
  * - Handle init, token refresh, case change, logout, heartbeat
  * - Send ready, case-loaded, error, and audit events back
+ * - Confirm a case change once the previous case is gone (SYS-BRG-011)
  * - Detect orchestrator gone (heartbeat timeout) → warnings
  * - Find the orchestrator again after its page was reloaded (SYS-BRG-005)
  *
@@ -32,6 +33,8 @@ import {
 
 export type BridgeState = 'waiting' | 'connected' | 'disconnected' | 'lost' | 'ended';
 
+type CaseChangeHandler = (caseId: string, accession: string) => unknown;
+
 export class OrchestratorBridge {
 	private orchestratorOrigin: string | null = null;
 	private state: BridgeState = 'waiting';
@@ -54,7 +57,7 @@ export class OrchestratorBridge {
 	// Event callbacks
 	private initHandlers: Set<(payload: InitPayload) => void> = new Set();
 	private tokenRefreshHandlers: Set<(token: string) => void> = new Set();
-	private caseChangeHandlers: Set<(caseId: string, accession: string) => void> = new Set();
+	private caseChangeHandlers: Set<CaseChangeHandler> = new Set();
 	private logoutHandlers: Set<() => void> = new Set();
 	private stateChangeHandlers: Set<(state: BridgeState) => void> = new Set();
 	private focusHandlers: Set<(state: 'active' | 'blurred') => void> = new Set();
@@ -89,8 +92,11 @@ export class OrchestratorBridge {
 		return () => this.tokenRefreshHandlers.delete(handler);
 	}
 
-	/** Register callback for case change */
-	onCaseChange(handler: (caseId: string, accession: string) => void): () => void {
+	/**
+	 * Register callback for case change. Return once nothing of the previous case
+	 * is on screen: the switch is then confirmed to the orchestrator (SYS-BRG-011).
+	 */
+	onCaseChange(handler: CaseChangeHandler): () => void {
 		this.caseChangeHandlers.add(handler);
 		return () => this.caseChangeHandlers.delete(handler);
 	}
@@ -113,9 +119,13 @@ export class OrchestratorBridge {
 		return () => this.focusHandlers.delete(handler);
 	}
 
-	/** Send case-loaded confirmation to orchestrator */
+	/** Tell the orchestrator which case is loaded, also after a change made in the viewer (SYS-BRG-012) */
 	sendCaseLoaded(caseId: string, slideCount: number): void {
-		if (this.context?.caseId === caseId) this.context.slideCount = slideCount;
+		if (this.context) {
+			// A case found with the viewer's own search comes without an accession; it is the case ID
+			const accession = this.context.caseId === caseId ? this.context.accession : caseId;
+			this.context = { ...this.context, caseId, accession, slideCount };
+		}
 		this.sendToOrchestrator({
 			type: 'viewer:case-loaded',
 			payload: { caseId, slideCount },
@@ -209,7 +219,7 @@ export class OrchestratorBridge {
 				this.handleTokenRefresh(message.payload.token);
 				break;
 			case 'orchestrator:case-change':
-				this.handleCaseChange(message.payload.caseId, message.payload.accession);
+				void this.handleCaseChange(message.payload.caseId, message.payload.accession);
 				break;
 			case 'orchestrator:focus':
 				for (const handler of this.focusHandlers) {
@@ -277,12 +287,24 @@ export class OrchestratorBridge {
 		}
 	}
 
-	private handleCaseChange(caseId: string, accession: string): void {
-		if (this.context) this.context = { ...this.context, caseId, accession, slideCount: undefined };
-		this.caseDisputed = false;
-		for (const handler of this.caseChangeHandlers) {
-			handler(caseId, accession);
+	private async handleCaseChange(caseId: string, accession: string): Promise<void> {
+		if (!this.context || this.state === 'ended') return;
+		if (this.context.caseId !== caseId) {
+			this.context = { ...this.context, caseId, accession, slideCount: undefined };
 		}
+		this.caseDisputed = false;
+
+		try {
+			await Promise.all([...this.caseChangeHandlers].map((handler) => handler(caseId, accession)));
+		} catch (error) {
+			// Without a confirmation the orchestrator asks again, then warns the user
+			console.error('[OrchestratorBridge] Case change failed:', error);
+			return;
+		}
+
+		// Signed out or switched again in the meantime
+		if (this.context?.caseId !== caseId) return;
+		this.sendToOrchestrator({ type: 'viewer:case-change-ack', payload: { caseId, accession } });
 	}
 
 	private handleLogout(): void {
