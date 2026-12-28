@@ -33,10 +33,17 @@ export interface InitPayload {
 	orchestratorOrigin: string;
 	/** Viewer mode — clinical enables DX mode, educational disables it */
 	mode?: ViewerMode;
+	/**
+	 * Present if the orchestrator confirms audit events with `orchestrator:audit-ack`
+	 * once they are stored. What is unconfirmed when the viewer closes goes here.
+	 */
+	auditEndpoint?: string;
 }
 
 /** Audit event reported by the viewer */
 export interface ViewerAuditEvent {
+	/** Set by the bridge. An event sent twice is stored once. */
+	eventId?: string;
 	/** Event type */
 	eventType:
 		| 'VIEWER_CASE_OPENED'
@@ -77,6 +84,8 @@ export interface ReconnectPayload {
 	caseId: string;
 	accession: string;
 	userId: string;
+	/** See InitPayload */
+	auditEndpoint?: string;
 }
 
 /**
@@ -91,6 +100,7 @@ export type OrchestratorMessage =
 	| { type: 'orchestrator:reconnect'; payload: ReconnectPayload }
 	| { type: 'orchestrator:token-refresh'; payload: { token: string } }
 	| { type: 'orchestrator:case-change'; payload: { caseId: string; accession: string } }
+	| { type: 'orchestrator:audit-ack'; payload: { eventIds: string[] } }
 	| { type: 'orchestrator:focus'; payload: { state: 'active' | 'blurred' } }
 	| { type: 'orchestrator:logout'; payload: Record<string, never> }
 	| { type: 'orchestrator:heartbeat'; payload: { timestamp: number } };
