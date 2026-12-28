@@ -325,7 +325,7 @@ This document defines the verification and validation strategy for the Digital V
 |:--------|:------------|:-----------------|:--------------|:-------|
 | TEST-FMP-001 | SYS-FMP-001 | Request /slides/{id}/focusmap with and without a map, and without a token when sign-in is on | Stored file unchanged; 404; 401 | ☐ |
 | TEST-FMP-002 | SYS-FMP-002 | Request a map whose recorded file size differs from the slide file | 409 | ☐ |
-| TEST-FMP-003 | SYS-FMP-003 | Open a slide in the standalone viewer, then turn the map on; open the orchestrated viewer | No map request before it is turned on; no focus map button in the orchestrated viewer | ☐ |
+| TEST-FMP-003 | SYS-FMP-003 | Open a slide in the standalone viewer, then turn the map on; open the orchestrated viewer with and without `focusMap` in `orchestrator:init` | No map request before it is turned on; in the orchestrated viewer a button only with `focusMap: true` | ☐ |
 | TEST-FMP-004 | SYS-FMP-004 | Compare the drawn cells with the map file at low and high zoom on two slides, and after rotation | Every cell in its place | ☐ |
 | TEST-FMP-005 | SYS-FMP-005 | Show a map with measured, unmeasured, empty and lower-bound cells | Four distinct appearances; unmeasured never in the 0 µm colour | ☐ |
 | TEST-FMP-006 | SYS-FMP-006 | Load a malformed map, a newer version and a map of another image size | Message shown; nothing drawn | ☐ |
@@ -427,6 +427,7 @@ Each test execution produces:
 | 1.6 | 2026-12-27 | QA | TEST-BRG-005 and TEST-BRG-006 follow the reconnect as built |
 | 1.7 | 2026-12-27 | QA | Added TEST-BRG-011 and TEST-BRG-012; RC-014-D now verified by them |
 | 1.8 | 2026-12-28 | QA | Added TEST-BRG-013 |
+| 1.9 | 2026-12-28 | Engineering | TEST-FMP-003: orchestrated viewer with and without the focus map |
 
 ---
 

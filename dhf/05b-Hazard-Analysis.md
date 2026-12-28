@@ -499,7 +499,7 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 | ID | Control | Type | Design Element |
 |:---|:--------|:-----|:---------------|
 | RC-018-A | Map refused when the slide file or the image has another size | Protective | SYS-FMP-002, SYS-FMP-006 |
-| RC-018-B | Not offered in the orchestrated viewer; off until turned on | Inherent Safety | SYS-FMP-003 |
+| RC-018-B | Not offered in the orchestrated viewer unless the installation enables it in the orchestrator (default: not enabled); then still off until the user turns it on | Inherent Safety | SYS-FMP-003 |
 | RC-018-C | Unmeasured tissue drawn in grey, never in the colour of a sharp cell; lower bounds marked | Inherent Safety | SYS-FMP-005 |
 | RC-018-D | Panel states the limits, the share measured, and when sharper or more blurred areas may not stand out | Information for Safety | SYS-FMP-007 |
 | RC-018-E | From the database, only a map whose SHA-256 is that of the slide's present file, made with an approved method | Protective | SYS-FMP-009, SYS-FMP-010 |
@@ -555,6 +555,7 @@ All identified risks have been reduced to acceptable or ALARP levels. The overal
 | 1.5 | 2026-12-26 | QA | Added RC-018-E (focus maps from the database); ratings unchanged |
 | 1.6 | 2026-12-27 | QA | RC-014-B described as built (reconnect); ratings unchanged, for QA review. RC-014-D (acknowledged case switch) is not implemented |
 | 1.7 | 2026-12-27 | QA | RC-014-D implemented. Two faults found and fixed with it: the previous patient's name stayed in the header when the next case could not be loaded, and a case change inside the viewer was not reported. Ratings unchanged, for QA review |
+| 1.8 | 2026-12-28 | Engineering | RC-018-B weakened: an installation can now enable the focus map in the orchestrated viewer. Ratings unchanged, **for QA review** before it is enabled for clinical use |
 
 ---
 

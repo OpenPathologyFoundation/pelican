@@ -38,6 +38,8 @@ export interface InitPayload {
 	 * once they are stored. What is unconfirmed when the viewer closes goes here.
 	 */
 	auditEndpoint?: string;
+	/** Offer the StrixQC focus map; without it there is no button for it (SYS-FMP-003) */
+	focusMap?: boolean;
 }
 
 /** Audit event reported by the viewer: about a case, never about a slide (SYS-TEL-004) */
