@@ -315,7 +315,7 @@ The `ErrorOverlay` component displays full-screen error states within the viewer
 | Type | Trigger | Description |
 |------|---------|-------------|
 | `tile-failure` | `tileFailureState.thresholdExceeded` | >50% tile load failures |
-| `service-unavailable` | `orchestratorState === 'lost'` | Orchestrator unreachable |
+| `service-unavailable` | Not raised by `Viewer` | Service unreachable |
 | `auth-expired` | `authExpired` or `orchestratorState === 'ended'` | JWT expired or session ended |
 | `superseded` | Slide metadata check | Viewing an older scan version |
 
@@ -324,7 +324,7 @@ The `ErrorOverlay` component displays full-screen error states within the viewer
 When multiple error conditions occur simultaneously, the `Viewer` component renders overlays in priority order:
 
 1. `orchestratorState === 'ended'` (session ended — highest priority)
-2. `orchestratorState === 'lost'` (connection lost)
+2. `orchestratorState === 'lost'` (red banner, viewer still usable)
 3. `orchestratorState === 'disconnected'` (reconnecting banner, viewer still usable)
 4. `authExpired` (JWT expired)
 5. `tileFailureState.thresholdExceeded` (tile loading failures)

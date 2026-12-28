@@ -179,8 +179,8 @@ Requirements for the viewer's behavior when operating as a child window of the O
 | SYS-BRG-002 | The viewer shall operate with the last-received JWT when the bridge is disconnected, until the token expires. | UN-BRG-001 | Test |
 | SYS-BRG-003 | The viewer shall display a non-intrusive visual indicator (e.g., amber status bar, ≤24px height) when the bridge is in degraded state. The indicator shall not obscure diagnostic image content. | UN-BRG-002 | Test, Inspection |
 | SYS-BRG-004 | The viewer shall distinguish between bridge-degraded state and bridge-disconnected state: degraded means heartbeat timeout (recoverable); disconnected means the orchestrator window is confirmed closed (requires relaunch). | UN-BRG-002 | Test |
-| SYS-BRG-005 | On bridge recovery (heartbeat resumes or `BRIDGE_RECONNECT` received), the viewer shall validate the received case context against its current case and resynchronize silently if contexts match. | UN-BRG-003 | Test |
-| SYS-BRG-006 | On bridge recovery with a case context mismatch (orchestrator switched cases during disconnection), the viewer shall prompt the user to confirm the case switch before accepting the new context. | UN-BRG-003, UN-SAF-005 | Test |
+| SYS-BRG-005 | On `BRIDGE_RECONNECT`, the viewer shall compare the received case and user with its own and, if both match, resynchronize silently: same case, slide and position, fresh JWT. It shall ignore a reconnect for another user. | UN-BRG-003 | Test |
+| SYS-BRG-006 | A reconnect shall never change the viewer's case. On a mismatch the viewer shall keep its case, keep its warning and tell the orchestrator which case it shows; the orchestrator asks the user to confirm before switching (Starling SYS-OVI-019). | UN-BRG-003, UN-SAF-005 | Test |
 | SYS-BRG-007 | When the viewer's JWT expires and the bridge is unavailable, the viewer shall display a non-blocking banner ("Session expiring — reconnect to continue") without closing, navigating away, or clearing cached tiles. | UN-BRG-004 | Test |
 | SYS-BRG-008 | The viewer shall not persist any bridge state to `localStorage` or `sessionStorage`. All bridge state (connection status, heartbeat timers, JWT) shall be held in memory and discarded on viewer close. | UN-BRG-004 | Inspection |
 | SYS-BRG-009 | The viewer's FDP Layer 1 (focus declaration, persistent header, diagnostic mode banner) shall function identically in bridged and standalone modes. Bridge availability shall not affect focus safety controls. | UN-BRG-005 | Test |
@@ -395,6 +395,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.4 | 2026-02-28 | Engineering | Added Section 3.13 Orchestrator Bridge Resilience (SYS-BRG-001 to SYS-BRG-010); renumbered IMS section to 3.14 |
 | 1.5 | 2026-12-25 | Engineering | Added Section 3.15 (SYS-FMP-001 to SYS-FMP-007 focus map, SYS-LNK-001 and SYS-LNK-002 position link) |
 | 1.6 | 2026-12-26 | Engineering | Added SYS-FMP-008 to SYS-FMP-010 (focus maps in the database) |
+| 1.7 | 2026-12-27 | Engineering | SYS-BRG-005 and SYS-BRG-006: reconnect as built; confirmation of a case mismatch is in the orchestrator |
 
 ---
 

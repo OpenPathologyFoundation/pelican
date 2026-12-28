@@ -8,7 +8,8 @@
  * - Listen for orchestrator messages with origin validation
  * - Handle init, token refresh, case change, logout, heartbeat
  * - Send ready, case-loaded, error, and audit events back
- * - Detect orchestrator gone (heartbeat timeout) → lifecycle overlays
+ * - Detect orchestrator gone (heartbeat timeout) → warnings
+ * - Find the orchestrator again after its page was reloaded (SYS-BRG-005)
  *
  * Usage:
  *   const bridge = new OrchestratorBridge();
@@ -19,11 +20,14 @@
  *   bridge.initialize(); // Start listening
  */
 
-import type {
-	OrchestratorMessage,
-	ViewerMessage,
-	InitPayload,
-	ViewerAuditEvent,
+import {
+	VIEWER_CHANNEL,
+	type OrchestratorMessage,
+	type ViewerMessage,
+	type InitPayload,
+	type ReconnectPayload,
+	type ViewerAuditEvent,
+	type ViewerHelloPayload,
 } from './types/orchestrator-messages';
 
 export type BridgeState = 'waiting' | 'connected' | 'disconnected' | 'lost' | 'ended';
@@ -36,7 +40,13 @@ export class OrchestratorBridge {
 	private lastHeartbeat: number = 0;
 	private heartbeatCheckInterval: ReturnType<typeof setInterval> | null = null;
 	private readonly HEARTBEAT_TIMEOUT_MS = 15000; // 15 seconds
-	private readonly HEARTBEAT_LOST_MS = 60000; // 60 seconds → permanent loss
+	private readonly HEARTBEAT_LOST_MS = 60000; // 60 seconds → lasting warning
+
+	/** What this viewer shows and for whom, from init and case changes. Null until init. */
+	private context: Omit<ViewerHelloPayload, 'protocolVersion'> | null = null;
+	/** The orchestrator named another case: keep saying hello until it agrees */
+	private caseDisputed = false;
+	private channel: BroadcastChannel | null = null;
 
 	// Message handler
 	private messageHandler: ((event: MessageEvent) => void) | null = null;
@@ -53,6 +63,15 @@ export class OrchestratorBridge {
 	initialize(): void {
 		this.messageHandler = (event: MessageEvent) => this.handleMessage(event);
 		window.addEventListener('message', this.messageHandler);
+
+		// A reloaded orchestrator asks here. An event also arrives promptly when
+		// this window is covered and the browser has slowed its timers.
+		if (typeof BroadcastChannel !== 'undefined') {
+			this.channel = new BroadcastChannel(VIEWER_CHANNEL);
+			this.channel.onmessage = (event) => {
+				if (event.data?.type === 'orchestrator:looking') this.sayHello();
+			};
+		}
 
 		// Announce readiness to the parent/opener window
 		this.sendToOrchestrator({ type: 'viewer:ready', payload: {} });
@@ -96,6 +115,7 @@ export class OrchestratorBridge {
 
 	/** Send case-loaded confirmation to orchestrator */
 	sendCaseLoaded(caseId: string, slideCount: number): void {
+		if (this.context?.caseId === caseId) this.context.slideCount = slideCount;
 		this.sendToOrchestrator({
 			type: 'viewer:case-loaded',
 			payload: { caseId, slideCount },
@@ -129,6 +149,8 @@ export class OrchestratorBridge {
 			window.removeEventListener('message', this.messageHandler);
 			this.messageHandler = null;
 		}
+		this.channel?.close();
+		this.channel = null;
 		this.stopHeartbeatCheck();
 		this.initHandlers.clear();
 		this.tokenRefreshHandlers.clear();
@@ -180,6 +202,9 @@ export class OrchestratorBridge {
 			case 'orchestrator:init':
 				this.handleInit(message.payload);
 				break;
+			case 'orchestrator:reconnect':
+				if (event.source === window.opener) this.handleReconnect(message.payload);
+				break;
 			case 'orchestrator:token-refresh':
 				this.handleTokenRefresh(message.payload.token);
 				break;
@@ -206,12 +231,44 @@ export class OrchestratorBridge {
 			this.orchestratorOrigin = payload.orchestratorOrigin;
 		}
 
+		this.context = {
+			caseId: payload.caseId,
+			accession: payload.accession,
+			userId: payload.userId,
+			mode: payload.mode ?? 'clinical',
+		};
+		this.caseDisputed = false;
+
 		this.setState('connected');
 		this.startHeartbeatCheck();
 
 		for (const handler of this.initHandlers) {
 			handler(payload);
 		}
+	}
+
+	/** Tell the orchestrator that opened this window what it is showing */
+	private sayHello(): void {
+		if (!this.context || this.state === 'ended') return;
+		this.sendToOrchestrator({
+			type: 'viewer:hello',
+			payload: { protocolVersion: '1.0', ...this.context },
+		});
+	}
+
+	/** The orchestrator is back. This never changes the case (SYS-BRG-005, SYS-BRG-006). */
+	private handleReconnect(payload: ReconnectPayload): void {
+		if (!this.context || this.state === 'ended') return;
+		if (payload.userId !== this.context.userId) return;
+		if (payload.caseId !== this.context.caseId) {
+			this.caseDisputed = true;
+			return;
+		}
+
+		this.caseDisputed = false;
+		this.lastHeartbeat = Date.now();
+		this.setState('connected');
+		this.handleTokenRefresh(payload.token);
 	}
 
 	private handleTokenRefresh(token: string): void {
@@ -221,6 +278,8 @@ export class OrchestratorBridge {
 	}
 
 	private handleCaseChange(caseId: string, accession: string): void {
+		if (this.context) this.context = { ...this.context, caseId, accession, slideCount: undefined };
+		this.caseDisputed = false;
 		for (const handler of this.caseChangeHandlers) {
 			handler(caseId, accession);
 		}
@@ -228,6 +287,7 @@ export class OrchestratorBridge {
 
 	private handleLogout(): void {
 		this.stopHeartbeatCheck();
+		this.context = null;
 		this.setState('ended');
 
 		for (const handler of this.logoutHandlers) {
@@ -239,7 +299,7 @@ export class OrchestratorBridge {
 		this.lastHeartbeat = Date.now();
 
 		// If we were disconnected, we've reconnected
-		if (this.state === 'disconnected') {
+		if (!this.caseDisputed && (this.state === 'disconnected' || this.state === 'lost')) {
 			this.setState('connected');
 		}
 
@@ -256,9 +316,12 @@ export class OrchestratorBridge {
 
 		this.heartbeatCheckInterval = setInterval(() => {
 			const elapsed = Date.now() - this.lastHeartbeat;
+			const orchestratorClosed = !window.opener || window.opener.closed;
 
-			if (elapsed > this.HEARTBEAT_LOST_MS && this.state !== 'lost' && this.state !== 'ended') {
-				// Permanent loss — orchestrator has been gone too long
+			if (elapsed > this.HEARTBEAT_TIMEOUT_MS || this.caseDisputed) this.sayHello();
+
+			if (elapsed > this.HEARTBEAT_LOST_MS || orchestratorClosed) {
+				// Gone for long, or its window is closed (SYS-BRG-004). Slides stay visible.
 				this.setState('lost');
 			} else if (elapsed > this.HEARTBEAT_TIMEOUT_MS && this.state === 'connected') {
 				// Temporary disconnection

@@ -55,9 +55,40 @@ export interface ViewerAuditEvent {
 	metadata?: Record<string, unknown>;
 }
 
+/** Sent by a viewer that is looking for the orchestrator it lost. No patient name and no token. */
+export interface ViewerHelloPayload {
+	/** Version of this message */
+	protocolVersion: string;
+	/** Case the viewer is showing */
+	caseId: string;
+	/** Accession number of that case */
+	accession: string;
+	/** User the viewer was opened for */
+	userId: string;
+	/** Viewer mode */
+	mode: ViewerMode;
+	/** Slides in the case, once it is loaded */
+	slideCount?: number;
+}
+
+/** Answer to `viewer:hello`. The viewer accepts it only for its own case and user. */
+export interface ReconnectPayload {
+	token: string;
+	caseId: string;
+	accession: string;
+	userId: string;
+}
+
+/**
+ * Same-origin BroadcastChannel on which the orchestrator asks open viewers to
+ * say hello. It carries `{ type: 'orchestrator:looking' }` and no data.
+ */
+export const VIEWER_CHANNEL = 'starling-viewer';
+
 /** Messages sent from orchestrator to viewer */
 export type OrchestratorMessage =
 	| { type: 'orchestrator:init'; payload: InitPayload }
+	| { type: 'orchestrator:reconnect'; payload: ReconnectPayload }
 	| { type: 'orchestrator:token-refresh'; payload: { token: string } }
 	| { type: 'orchestrator:case-change'; payload: { caseId: string; accession: string } }
 	| { type: 'orchestrator:focus'; payload: { state: 'active' | 'blurred' } }
@@ -67,6 +98,7 @@ export type OrchestratorMessage =
 /** Messages sent from viewer to orchestrator */
 export type ViewerMessage =
 	| { type: 'viewer:ready'; payload: Record<string, never> }
+	| { type: 'viewer:hello'; payload: ViewerHelloPayload }
 	| { type: 'viewer:heartbeat-ack'; payload: { timestamp: number } }
 	| { type: 'viewer:case-loaded'; payload: { caseId: string; slideCount: number } }
 	| { type: 'viewer:error'; payload: { code: string; message: string } }
