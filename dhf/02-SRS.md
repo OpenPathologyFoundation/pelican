@@ -127,7 +127,7 @@ The Digital Viewer Module is a browser-based application for clinical examinatio
 | SYS-TEL-001 | The system shall classify telemetry into three tiers: Tier 1 (ephemeral), Tier 2 (persistent), Tier 3 (audit) | UN-RVW-004 | Analysis |
 | SYS-TEL-002 | The system shall NOT transmit Tier 1 data (navigation, tile requests, viewport) to any server | UN-RVW-004 | Test |
 | SYS-TEL-003 | The system shall purge all Tier 1 data on session close | UN-RVW-004 | Test |
-| SYS-TEL-004 | The system shall NOT include tile coordinates or viewport state in Tier 3 audit logs | UN-RVW-004 | Test |
+| SYS-TEL-004 | The system shall NOT include slide identifiers, tile coordinates or viewport state in Tier 3 audit logs, and shall NOT report the viewing of a slide as an audit event | UN-RVW-004 | Test |
 | SYS-TEL-005 | The system shall NOT calculate or store viewing duration | UN-RVW-004 | Test, Code Review |
 
 ### 3.9 Diagnostic Mode Requirements
@@ -402,6 +402,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.7 | 2026-12-27 | Engineering | SYS-BRG-005 and SYS-BRG-006: reconnect as built; confirmation of a case mismatch is in the orchestrator |
 | 1.8 | 2026-12-27 | Engineering | Added SYS-BRG-011 (confirmed case switch) and SYS-BRG-012 (case changed in the viewer, or not loaded) |
 | 1.9 | 2026-12-28 | Engineering | Added SYS-BRG-013 (audit events kept until stored) |
+| 1.10 | 2026-12-28 | Engineering | SYS-TEL-004: slides named explicitly, as in the module specification §10.4; the viewer no longer reports slides viewed |
 
 ---
 

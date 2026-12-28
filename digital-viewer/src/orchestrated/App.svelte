@@ -180,7 +180,7 @@
     const slideCount = details?.slides?.length ?? 0;
     bridge.sendCaseLoaded(data.caseId, slideCount);
 
-    // Send audit event
+    // Audit records say which case was opened, never which slides (SYS-TEL-004)
     bridge.sendAuditEvent({
       eventType: 'VIEWER_CASE_OPENED',
       caseId: data.caseId,
@@ -193,19 +193,6 @@
   /** Handle a case that cannot be loaded — the orchestrator shows it too */
   function handleCaseError(data: { caseId: string }): void {
     bridge?.sendError('CASE_LOAD_FAILED', `Case ${data.caseId} could not be loaded. Reload the viewer window to try again.`);
-  }
-
-  /** Handle slide change — send audit event to orchestrator */
-  function handleSlideChange(data: { slideId: string; slide: unknown }): void {
-    if (!bridge || !currentCaseId) return;
-
-    bridge.sendAuditEvent({
-      eventType: 'VIEWER_SLIDE_VIEWED',
-      caseId: currentCaseId,
-      slideId: data.slideId,
-      accessionNumber: currentAccession ?? '',
-      occurredAt: new Date().toISOString(),
-    });
   }
 
   /** Send close event before unload */
@@ -257,7 +244,6 @@
         userId={viewerConfig.userId}
         oncasechange={handleCaseChange}
         oncaseerror={handleCaseError}
-        onslidechange={handleSlideChange}
       />
     {/key}
 

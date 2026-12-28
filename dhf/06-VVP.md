@@ -148,7 +148,7 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-TEL-001 | SYS-TEL-001 | Code review: tier classification | Three tiers defined; data classified | ☐ |
 | TEST-TEL-002 | SYS-TEL-002 | Network traffic analysis | No navigation/tile data sent to server | ☐ |
 | TEST-TEL-003 | SYS-TEL-003 | Close session; inspect browser storage | Tier 1 data purged | ☐ |
-| TEST-TEL-004 | SYS-TEL-004 | Inspect Tier 3 audit events | No tile_coordinates, viewport, slide_id | ☐ |
+| TEST-TEL-004 | SYS-TEL-004 | Open several slides of a case in the viewer opened from Starling; inspect Tier 3 audit events | Case opened and closed only; no tile_coordinates, viewport, slide_id | ☐ |
 | TEST-TEL-005 | SYS-TEL-005 | Code review: duration calculation | No time delta calculations in server | ☐ |
 
 ### 4.9 Diagnostic Mode (SYS-DXM-*)
@@ -296,7 +296,7 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-BRG-010 | SYS-BRG-010 | Disconnect Session Awareness Service; verify viewer degradation | Session service features gracefully disabled; no crash; reconnection attempted | ☐ |
 | TEST-BRG-011 | SYS-BRG-011 | Switch the case from the orchestrator, also with a case that cannot be loaded; `orchestrator-bridge.test.ts` | Confirmed once the previous slides and patient header are gone; not confirmed after a failure | ☐ |
 | TEST-BRG-012 | SYS-BRG-012 | Change the case with the search in the viewer; `orchestrator-bridge.test.ts` | The orchestrator names the new case and does not call the previous one active | ☐ |
-| TEST-BRG-013 | SYS-BRG-013 | Change slides while the orchestrator is reloading, away or closed, then bring it back or close the viewer; `orchestrator-bridge.test.ts` | Every event is stored once, under the right user | ☐ |
+| TEST-BRG-013 | SYS-BRG-013 | Open cases while the orchestrator is reloading, away or closed, then bring it back or close the viewer; `orchestrator-bridge.test.ts` | Every event is stored once, under the right user | ☐ |
 
 ### 4.23 WSI Image Integrity (SDS-STR-001 §5, SC-034 to SC-037)
 

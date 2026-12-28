@@ -326,7 +326,7 @@ The orchestrated entry point mounts `src/orchestrated/App.svelte`, which:
 4. Forwards token refreshes to the `authToken` store
 5. Handles case changes by remounting PathologyViewer via Svelte `{#key}`
 6. Reconnects after Starling was reloaded, keeping case, slide and position; removes the slides when the session ends
-7. Reports audit events (case opened, slide viewed, case closed) back to orchestrator
+7. Reports audit events (case opened, case closed) back to orchestrator; slides are not reported
 
 ### Lifecycle Overlays
 
