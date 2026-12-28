@@ -294,6 +294,8 @@ This document defines the verification and validation strategy for the Digital V
 | TEST-BRG-008 | SYS-BRG-008 | Inspect viewer code and runtime for localStorage/sessionStorage JWT usage | No JWT or authentication data found in any browser storage API | ☐ |
 | TEST-BRG-009 | SYS-BRG-009 | Disconnect Session Awareness Service; verify FDP Layer 1 | Focus declaration banner, persistent header, and DX mode all function without Layer 2 | ☐ |
 | TEST-BRG-010 | SYS-BRG-010 | Disconnect Session Awareness Service; verify viewer degradation | Session service features gracefully disabled; no crash; reconnection attempted | ☐ |
+| TEST-BRG-011 | SYS-BRG-011 | Switch the case from the orchestrator, also with a case that cannot be loaded; `orchestrator-bridge.test.ts` | Confirmed once the previous slides and patient header are gone; not confirmed after a failure | ☐ |
+| TEST-BRG-012 | SYS-BRG-012 | Change the case with the search in the viewer; `orchestrator-bridge.test.ts` | The orchestrator names the new case and does not call the previous one active | ☐ |
 
 ### 4.23 WSI Image Integrity (SDS-STR-001 §5, SC-034 to SC-037)
 
@@ -367,7 +369,7 @@ This document defines the verification and validation strategy for the Digital V
 | RC-014-A (Independent case context) | TEST-BRG-001, TEST-BRG-002 | ☐ |
 | RC-014-B (Reconnect validates context) | TEST-BRG-005, TEST-BRG-006 | ☐ |
 | RC-014-C (FDP header shows viewer case) | TEST-BRG-009 | ☐ |
-| RC-014-D (Case switch ACK/timeout) | TEST-BRG-006 | ☐ |
+| RC-014-D (Case switch ACK/timeout) | TEST-BRG-011, TEST-BRG-012 | ☐ |
 | RC-015-A (JWT 30-min lifetime) | TEST-BRG-002, TEST-BRG-007 | ☐ |
 | RC-015-B (Proactive JWT refresh) | TEST-BRG-002 | ☐ |
 | RC-015-C (Non-blocking expiry banner) | TEST-BRG-007 | ☐ |
@@ -422,6 +424,7 @@ Each test execution produces:
 | 1.4 | 2026-12-25 | QA | Added TEST-FMP-001 to TEST-FMP-007, TEST-LNK-001 and TEST-LNK-002; added RC-018 to risk control verification |
 | 1.5 | 2026-12-26 | QA | Added TEST-FMP-008 to TEST-FMP-010 |
 | 1.6 | 2026-12-27 | QA | TEST-BRG-005 and TEST-BRG-006 follow the reconnect as built |
+| 1.7 | 2026-12-27 | QA | Added TEST-BRG-011 and TEST-BRG-012; RC-014-D now verified by them |
 
 ---
 

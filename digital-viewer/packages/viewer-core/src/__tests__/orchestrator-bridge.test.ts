@@ -1,7 +1,7 @@
 /**
  * Orchestrator bridge: losing Starling and finding it again
  *
- * VVP Test Cases: TEST-BRG-001, 004, 005, 006, 008
+ * VVP Test Cases: TEST-BRG-001, 004, 005, 006, 008, 011, 012
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrchestratorBridge, type BridgeState } from '../orchestrator-bridge';
@@ -126,6 +126,60 @@ describe('OrchestratorBridge', () => {
 		receive('orchestrator:case-change', { caseId: 'S26-0008', accession: 'S26-0008' });
 		vi.advanceTimersByTime(16100);
 		expect(hellos()[0]).toMatchObject({ caseId: 'S26-0008', accession: 'S26-0008', userId: 'user-1' });
+	});
+
+	describe('case change', () => {
+		const change = (caseId: string) => receive('orchestrator:case-change', { caseId, accession: caseId });
+		const acks = () =>
+			opener.postMessage.mock.calls.filter(([m]) => m.type === 'viewer:case-change-ack').map(([m, target]) => ({ ...m.payload, target }));
+		const settle = () => vi.advanceTimersByTimeAsync(0);
+
+		it('confirms only when the previous case is gone', async () => {
+			let gone = () => {};
+			bridge.onCaseChange(() => new Promise<void>((resolve) => (gone = resolve)));
+			change('S26-0008');
+			await settle();
+			expect(acks()).toEqual([]);
+			gone();
+			await settle();
+			expect(acks()).toEqual([{ caseId: 'S26-0008', accession: 'S26-0008', target: ORIGIN }]);
+		});
+
+		it('confirms a repeated request again', async () => {
+			change('S26-0008');
+			change('S26-0008');
+			await settle();
+			expect(acks()).toHaveLength(2);
+		});
+
+		it('does not confirm a change that failed, one already replaced by another, or one after sign-out', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const off = bridge.onCaseChange(() => {
+				throw new Error('no');
+			});
+			change('S26-0008');
+			await settle();
+			expect(acks()).toEqual([]);
+			off();
+
+			change('S26-0008');
+			change('S26-0009');
+			await settle();
+			expect(acks()).toMatchObject([{ caseId: 'S26-0009' }]);
+
+			opener.postMessage.mockClear();
+			change('S26-0010');
+			receive('orchestrator:logout', {});
+			change('S26-0011');
+			await settle();
+			expect(acks()).toEqual([]);
+		});
+
+		it('names a case that was changed inside the viewer', () => {
+			bridge.sendCaseLoaded('S26-0008', 3);
+			FakeChannel.last!.onmessage!({ data: { type: 'orchestrator:looking' } });
+			expect(hellos()).toMatchObject([{ caseId: 'S26-0008', accession: 'S26-0008', slideCount: 3 }]);
+		});
 	});
 
 	it('warns at once when the window of Starling is closed', () => {

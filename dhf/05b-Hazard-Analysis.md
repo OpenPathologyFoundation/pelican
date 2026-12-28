@@ -394,7 +394,7 @@ This document identifies hazards, analyzes foreseeable sequences of events leadi
 | RC-014-A | Viewer retains its own case context independently of the orchestrator; does not accept implicit case changes | Inherent Safety | SYS-BRG-001 |
 | RC-014-B | Bridge reconnect handshake validates case and user and never changes the viewer's case; a mismatch requires explicit user confirmation, asked in the orchestrator | Protective | SYS-BRG-006 |
 | RC-014-C | FDP persistent header in viewer always shows the viewer's current case, regardless of orchestrator state | Information | SYS-BRG-009, SYS-FDP-006 |
-| RC-014-D | Case switch requires explicit ACK from viewer; timeout triggers orchestrator warning | Protective | SYS-OVI-011 |
+| RC-014-D | Case switch requires explicit ACK from viewer, sent once the previous case is removed; the orchestrator calls no case active before that, and timeout triggers its warning | Protective | SYS-BRG-011, SYS-BRG-012, SYS-OVI-011, SYS-OVI-026 |
 
 | P2 (Post-control) | Residual Risk | Acceptance |
 |:------------------|:--------------|:-----------|
@@ -554,6 +554,7 @@ All identified risks have been reduced to acceptable or ALARP levels. The overal
 | 1.4 | 2026-12-25 | QA | Added RISK-018 (Focus Map Misleads the Reader); ratings proposed by Engineering, for QA review |
 | 1.5 | 2026-12-26 | QA | Added RC-018-E (focus maps from the database); ratings unchanged |
 | 1.6 | 2026-12-27 | QA | RC-014-B described as built (reconnect); ratings unchanged, for QA review. RC-014-D (acknowledged case switch) is not implemented |
+| 1.7 | 2026-12-27 | QA | RC-014-D implemented. Two faults found and fixed with it: the previous patient's name stayed in the header when the next case could not be loaded, and a case change inside the viewer was not reported. Ratings unchanged, for QA review |
 
 ---
 

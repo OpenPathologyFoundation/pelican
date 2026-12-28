@@ -297,6 +297,7 @@ In orchestrated mode, the viewer is launched by the Starling orchestrator (web-c
 │                  │  orchestrator:logout           │  Bridge          │
 │                  │  <──────────────────────────  │                  │
 │                  │  viewer:ready                  │                  │
+│                  │  viewer:case-change-ack        │                  │
 │                  │  viewer:heartbeat-ack          │                  │
 │                  │  viewer:case-loaded            │                  │
 │                  │  viewer:audit-event            │                  │

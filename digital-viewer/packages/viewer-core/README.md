@@ -265,8 +265,9 @@ bridge.onTokenRefresh((token: string) => {
   // Update authToken store
 });
 
-bridge.onCaseChange((caseId: string, accession: string) => {
-  // Switch to a new case
+bridge.onCaseChange(async (caseId: string, accession: string) => {
+  // Switch to a new case. Return once nothing of the previous case is on screen:
+  // the bridge then confirms the switch with viewer:case-change-ack.
 });
 
 bridge.onStateChange((state: BridgeState) => {
