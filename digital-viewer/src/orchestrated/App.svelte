@@ -242,6 +242,7 @@
         enableDiagnosticMode={viewerMode === 'educational' ? false : 'auto'}
         sessionServiceUrl={viewerConfig.sessionServiceUrl}
         userId={viewerConfig.userId}
+        enableFocusMap={viewerConfig.focusMap === true}
         oncasechange={handleCaseChange}
         oncaseerror={handleCaseError}
       />

@@ -299,7 +299,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 |:---|:-------------------|:-------------------|:--------------------|
 | SYS-FMP-001 | The system shall expose GET /slides/{slide_id}/focusmap for the stored focus map of a slide, under the same authentication as the slide | UN-IQR-001 | Test |
 | SYS-FMP-002 | The system shall refuse a focus map measured on a file whose size differs from the slide's file | UN-IQR-001 | Test |
-| SYS-FMP-003 | The viewer shall offer the focus map only where the host application enables it, and shall request and show a map only after the user turns it on | UN-IQR-001, UN-VWR-001 | Test |
+| SYS-FMP-003 | The viewer shall offer the focus map only where the host application enables it, in the orchestrated viewer only if the orchestrator asks for it at launch, and shall request and show a map only after the user turns it on | UN-IQR-001, UN-VWR-001 | Test |
 | SYS-FMP-004 | The viewer shall keep each cell on the tissue it was measured on while the slide is moved, zoomed or rotated | UN-IQR-001 | Test |
 | SYS-FMP-005 | The viewer shall show a measured value, tissue without a value, and no tissue as three different things, and shall mark a value that is only a lower bound | UN-IQR-001 | Test |
 | SYS-FMP-006 | The viewer shall refuse, with a message, a map that is malformed, of an unknown version, or measured on an image of another size | UN-IQR-001 | Test |
@@ -403,6 +403,7 @@ A focus map is a StrixQC file that gives an estimated focus error for each cell 
 | 1.8 | 2026-12-27 | Engineering | Added SYS-BRG-011 (confirmed case switch) and SYS-BRG-012 (case changed in the viewer, or not loaded) |
 | 1.9 | 2026-12-28 | Engineering | Added SYS-BRG-013 (audit events kept until stored) |
 | 1.10 | 2026-12-28 | Engineering | SYS-TEL-004: slides named explicitly, as in the module specification §10.4; the viewer no longer reports slides viewed |
+| 1.11 | 2026-12-28 | Engineering | SYS-FMP-003: the orchestrator can turn on the focus map |
 
 ---
 

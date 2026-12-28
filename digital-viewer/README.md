@@ -308,6 +308,7 @@ The orchestrator provides:
 - **JWT tokens** for authenticated tile loading (passed via `orchestrator:init`, refreshed via `orchestrator:token-refresh`)
 - **Case context** — which case and slides to load
 - **Lifecycle management** — heartbeat every 5 seconds, orphan detection at 60 seconds
+- **Focus map** — with `focusMap: true` in `orchestrator:init` the viewer offers the StrixQC focus map; the default is no button (Starling: `PUBLIC_FOCUS_MAP`)
 - **Audit event collection** — viewer reports events back, orchestrator batches them, flushes to backend and confirms them with `orchestrator:audit-ack`; the viewer keeps each event until then
 
 ### Entry Points

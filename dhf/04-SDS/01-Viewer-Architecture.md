@@ -91,7 +91,7 @@ This document specifies the software architecture for the Viewer Core, including
 - Drawn in the same frame as the tiles, so the map does not trail the tissue while the slide moves
 - Below the navigator and the buttons, and takes no pointer events
 - The map's size is compared with the image that is open, not with metadata that may belong to another slide
-- Off unless the host sets `enableFocusMap`; the orchestrated viewer does not
+- Off unless the host sets `enableFocusMap`; the orchestrated viewer does so only if `orchestrator:init` carries `focusMap: true`
 
 ### 3.5 Position Link
 
@@ -299,6 +299,7 @@ User clicks different case in Case Context
 |:--------|:-----|:-------|:------------|
 | 1.0 | 2026-01-21 | Engineering | Initial viewer architecture |
 | 1.1 | 2026-12-25 | Engineering | Added focus map layer (3.4) and position link (3.5) |
+| 1.2 | 2026-12-28 | Engineering | 3.4: the orchestrator can turn on the focus map |
 
 ---
 
