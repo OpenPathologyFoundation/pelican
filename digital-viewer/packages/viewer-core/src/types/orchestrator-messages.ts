@@ -40,20 +40,17 @@ export interface InitPayload {
 	auditEndpoint?: string;
 }
 
-/** Audit event reported by the viewer */
+/** Audit event reported by the viewer: about a case, never about a slide (SYS-TEL-004) */
 export interface ViewerAuditEvent {
 	/** Set by the bridge. An event sent twice is stored once. */
 	eventId?: string;
 	/** Event type */
 	eventType:
 		| 'VIEWER_CASE_OPENED'
-		| 'VIEWER_SLIDE_VIEWED'
 		| 'VIEWER_CASE_CLOSED'
 		| 'VIEWER_ANNOTATION_CREATED';
 	/** Case identifier */
 	caseId: string;
-	/** Slide identifier (null for case-level events) */
-	slideId?: string;
 	/** Accession number */
 	accessionNumber: string;
 	/** When the event occurred (ISO 8601) */

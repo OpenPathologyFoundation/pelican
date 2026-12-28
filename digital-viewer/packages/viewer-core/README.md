@@ -293,13 +293,14 @@ The bridge can send audit events back to the orchestrator for backend persistenc
 
 ```typescript
 bridge.sendAuditEvent({
-  eventType: 'VIEWER_SLIDE_VIEWED',
+  eventType: 'VIEWER_CASE_OPENED',
   caseId: 'case-123',
-  slideId: 'slide-456',
   accessionNumber: 'ACC-789',
   occurredAt: new Date().toISOString(),
 });
 ```
+
+Audit events are about cases. Do not report which slides were viewed (SYS-TEL-004).
 
 If the orchestrator passes an `auditEndpoint` in `orchestrator:init`, the bridge gives each event an ID and keeps it in memory until `orchestrator:audit-ack` confirms it. Unconfirmed events are sent again after a reconnect and every 30 seconds, and go directly to `auditEndpoint` when the window closes or the session ends. Without an `auditEndpoint` each event is sent once.
 

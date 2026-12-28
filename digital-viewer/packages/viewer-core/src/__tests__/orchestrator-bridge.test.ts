@@ -185,12 +185,12 @@ describe('OrchestratorBridge', () => {
 	describe('audit events', () => {
 		const ENDPOINT = '/api/viewer-events';
 		let post: ReturnType<typeof vi.fn>;
-		const view = (slideId: string) =>
+		const open = (caseId: string) =>
 			bridge.sendAuditEvent({
-				eventType: 'VIEWER_SLIDE_VIEWED', caseId: 'S26-0003', slideId, accessionNumber: 'S26-0003', occurredAt: 'now',
+				eventType: 'VIEWER_CASE_OPENED', caseId, accessionNumber: caseId, occurredAt: 'now',
 			});
 		const events = () => opener.postMessage.mock.calls.map(([m]) => m).filter((m) => m.type === 'viewer:audit-event').map((m) => m.payload);
-		const slides = () => events().map((e) => e.slideId);
+		const cases = () => events().map((e) => e.caseId);
 		const confirm = (...eventIds: string[]) => receive('orchestrator:audit-ack', { eventIds });
 		const beat = (ms: number) => {
 			for (let t = 0; t < ms; t += 5000) {
@@ -208,8 +208,8 @@ describe('OrchestratorBridge', () => {
 		});
 
 		it('are sent again, with the same ID, when a reloaded Starling is back, until it confirms them', () => {
-			view('1');
-			view('2');
+			open('1');
+			open('2');
 			const [first, second] = events();
 			expect(first.eventId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 			expect(second.eventId).not.toBe(first.eventId);
@@ -225,17 +225,17 @@ describe('OrchestratorBridge', () => {
 		});
 
 		it('are sent again after 30 seconds without confirmation, not while Starling is away', () => {
-			view('1');
+			open('1');
 			beat(25000);
-			expect(slides()).toEqual(['1']);
+			expect(cases()).toEqual(['1']);
 			beat(10000);
-			expect(slides()).toEqual(['1', '1']);
+			expect(cases()).toEqual(['1', '1']);
 			vi.advanceTimersByTime(300000);
-			expect(slides().length).toBeLessThanOrEqual(2);
+			expect(cases().length).toBeLessThanOrEqual(2);
 		});
 
 		it('are not given to a Starling of another user', () => {
-			view('1');
+			open('1');
 			opener.postMessage.mockClear();
 			reconnect({ auditEndpoint: ENDPOINT, userId: 'user-2' });
 			expect(events()).toEqual([]);
@@ -243,12 +243,12 @@ describe('OrchestratorBridge', () => {
 
 		it('go to the server directly when the viewer closes, if they are unconfirmed', () => {
 			document.cookie = 'XSRF-TOKEN=abc';
-			view('1');
+			open('1');
 			window.dispatchEvent(new Event('pagehide'));
 			const [{ url, init, body }] = direct();
 			expect(url).toBe(window.location.origin + ENDPOINT);
 			expect(init).toMatchObject({ keepalive: true, credentials: 'same-origin', headers: { 'X-XSRF-TOKEN': 'abc' } });
-			expect(body).toMatchObject({ userId: 'user-1', events: [{ slideId: '1', eventId: events()[0].eventId }] });
+			expect(body).toMatchObject({ userId: 'user-1', events: [{ caseId: '1', eventId: events()[0].eventId }] });
 
 			post.mockClear();
 			confirm(events()[0].eventId);
@@ -257,7 +257,7 @@ describe('OrchestratorBridge', () => {
 		});
 
 		it('go to the server directly at sign-out and are then forgotten', () => {
-			view('1');
+			open('1');
 			receive('orchestrator:logout', {});
 			expect(direct()[0].body.events).toHaveLength(1);
 			window.dispatchEvent(new Event('pagehide'));
@@ -266,30 +266,30 @@ describe('OrchestratorBridge', () => {
 
 		it('never go to another origin', () => {
 			reconnect({ auditEndpoint: 'https://elsewhere.example/api' });
-			view('1');
+			open('1');
 			window.dispatchEvent(new Event('pagehide'));
 			expect(post).not.toHaveBeenCalled();
 		});
 
 		it('are sent once to an older Starling, which confirms nothing', () => {
 			reconnect();
-			view('1');
+			open('1');
 			beat(60000);
 			reconnect();
 			window.dispatchEvent(new Event('pagehide'));
-			expect(slides()).toEqual(['1']);
+			expect(cases()).toEqual(['1']);
 			expect(post).not.toHaveBeenCalled();
 		});
 
 		it('get a valid ID without HTTPS, where crypto.randomUUID is missing', () => {
 			const real = crypto;
 			vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real) });
-			view('1');
+			open('1');
 			expect(events()[0].eventId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 		});
 
 		it('are kept in memory only', () => {
-			view('1');
+			open('1');
 			expect(localStorage.length + sessionStorage.length).toBe(0);
 		});
 	});
