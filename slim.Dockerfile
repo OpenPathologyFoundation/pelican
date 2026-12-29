@@ -1,5 +1,5 @@
 # Build wheels
-FROM python:3.14-slim AS build
+FROM python:3.15-slim AS build
 
 # Need git for setuptools_scm
 RUN apt-get update \
@@ -19,7 +19,7 @@ RUN echo "pylibmc>=1.5.1\nmatplotlib\npyvips\nsimplejpeg\n" \
 
 
 # Geospatial Sources
-FROM python:3.14-slim AS geo
+FROM python:3.15-slim AS geo
 COPY --from=build /opt/build-context/wheels /opt/wheels
 LABEL maintainer="Kitware, Inc. <kitware@kitware.com>"
 LABEL repo="https://github.com/girder/large_image"
@@ -38,7 +38,7 @@ RUN pip install \
 
 
 # All Sources
-FROM python:3.14-slim AS all
+FROM python:3.15-slim AS all
 COPY --from=build /opt/build-context/wheels /opt/wheels
 LABEL maintainer="Kitware, Inc. <kitware@kitware.com>"
 LABEL repo="https://github.com/girder/large_image"
@@ -56,7 +56,7 @@ RUN pip install \
 
 
 # All Sources and Girder Packages
-FROM python:3.14-slim AS girder
+FROM python:3.15-slim AS girder
 COPY --from=build /opt/build-context/wheels /opt/wheels
 LABEL maintainer="Kitware, Inc. <kitware@kitware.com>"
 LABEL repo="https://github.com/girder/large_image"
