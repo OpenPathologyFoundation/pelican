@@ -367,6 +367,11 @@
 
     isLoading.set(true);
     viewerError.set(null);
+    // Before the new ID is set: with the old slide's metadata still in place, the
+    // frame effect would open frame 0 of the new slide, which cancels this
+    // request before the new metadata is stored (issue #38).
+    slideMetadata.set(null);
+    lastOpenedFrame = 0;
     currentSlideId.set(id);
     currentFrameIndex.set(0);
 
