@@ -6,7 +6,7 @@
    * Updated for Svelte 5 with runes
    */
 
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import OpenSeadragon from 'openseadragon';
   import { TileSourceFactory, fetchDziDescriptor, isDziUrl } from '../tile-source';
   import { createTilePrefetcher, type TilePrefetchConfig } from '../tile-prefetcher';
@@ -367,6 +367,11 @@
 
     isLoading.set(true);
     viewerError.set(null);
+    // The old image must not stay under the new slide's name: OpenSeadragon drops
+    // it only on open(), which a slide that cannot be fetched never reaches (issue #44).
+    // Untracked: this runs in an effect, and onclose is the host's code.
+    const osd = viewer;
+    untrack(() => osd.close());
     // Before the new ID is set: with the old slide's metadata still in place, the
     // frame effect would open frame 0 of the new slide, which cancels this
     // request before the new metadata is stored (issue #38).

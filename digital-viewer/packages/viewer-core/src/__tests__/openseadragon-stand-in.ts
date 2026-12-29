@@ -1,6 +1,6 @@
 /**
  * For tests that mount a component: takes the place of OpenSeadragon and
- * records the address of each image it is told to open.
+ * records the address of each image it is told to open, and the one on screen.
  *
  *   vi.mock('openseadragon', () => import('./openseadragon-stand-in'));
  */
@@ -9,6 +9,9 @@ import { flushSync } from 'svelte';
 
 /** Addresses of the images opened, in order */
 export const opened: string[] = [];
+
+/** Address of the image on screen, or null */
+export const screen: { image: string | null } = { image: null };
 
 /** What the tile server answers for a slide's descriptor */
 export const DZI =
@@ -37,9 +40,14 @@ class Viewer {
   setAjaxHeaders() {}
   open({ tileSource }: { tileSource: { url: string } }) {
     opened.push(tileSource.url);
+    screen.image = tileSource.url;
   }
-  close() {}
-  destroy() {}
+  close() {
+    screen.image = null;
+  }
+  destroy() {
+    this.close();
+  }
 }
 
 class DziTileSource {
