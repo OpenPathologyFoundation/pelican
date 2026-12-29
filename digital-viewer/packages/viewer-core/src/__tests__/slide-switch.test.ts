@@ -1,6 +1,7 @@
 /**
  * Switching slides in the real Viewer component: the metadata (µm per pixel,
- * slide ID) must be that of the slide on screen (issue #38).
+ * slide ID) must be that of the slide on screen (issue #38), and the image must
+ * be that of the slide named (issue #44).
  * OpenSeadragon and the tile server are replaced by stand-ins.
  */
 
@@ -10,15 +11,16 @@ import { get } from 'svelte/store';
 
 vi.mock('openseadragon', () => import('./openseadragon-stand-in'));
 
-import { DZI, opened, settle } from './openseadragon-stand-in';
+import { DZI, opened, screen, settle } from './openseadragon-stand-in';
 import Host from './SlideSwitchHost.svelte';
-import { currentFrameIndex, currentSlideId, resetViewerState, slideMetadata } from '../stores';
+import { currentFrameIndex, currentSlideId, resetViewerState, slideMetadata, viewerError } from '../stores';
 
 const frames = (n: number) => Array.from({ length: n }, (_, i) => ({ Frame: i, IndexT: i }));
 const SLIDES: Record<string, { mm_x: number; frames: unknown[] | null }> = {
   'single-A': { mm_x: 0.0005, frames: null },
   'multi-A': { mm_x: 0.00025, frames: frames(5) },
   'multi-B': { mm_x: 0.001, frames: frames(4) },
+  'no-descriptor': { mm_x: 0.0005, frames: null },
 };
 let host: { show: (id: string) => void };
 
@@ -36,6 +38,7 @@ beforeEach(() => {
   resetViewerState();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('fetch', async (url: string) => {
+    if (url.includes('no-descriptor.dzi')) return new Response('', { status: 500, statusText: 'Server Error' });
     if (!url.includes('/metadata/')) return new Response(DZI);
     const slide = SLIDES[url.split('/metadata/')[1]];
     if (!slide) return new Response('', { status: 404, statusText: 'Not Found' });
@@ -85,5 +88,38 @@ describe('switching slides', () => {
     await show('missing');
     expect(get(currentSlideId)).toBe('missing');
     expect(get(slideMetadata)).toBeNull();
+  });
+
+  it.each(['missing', 'no-descriptor'])('shows no image when the new slide cannot be opened: %s', async (to) => {
+    await show('single-A');
+    expect(screen.image).toContain('single-A');
+
+    await show(to);
+
+    expect(get(currentSlideId)).toBe(to);
+    expect(get(viewerError)).not.toBeNull();
+    expect(screen.image).toBeNull();
+
+    await show('multi-A'); // and the next one opens as usual
+    expect(get(viewerError)).toBeNull();
+    expect(screen.image).toContain('multi-A');
+  });
+
+  it('shows no image of the old slide while the new one is on its way', async () => {
+    await show('single-A');
+    let answer = () => {};
+    const server = fetch;
+    vi.stubGlobal('fetch', async (url: string) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return server(url);
+    });
+    await show('multi-A');
+    expect(get(currentSlideId)).toBe('multi-A');
+    expect(screen.image).toBeNull();
+
+    vi.stubGlobal('fetch', server);
+    answer();
+    await settle();
+    expect(screen.image).toContain('multi-A');
   });
 });

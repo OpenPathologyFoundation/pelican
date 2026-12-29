@@ -1,6 +1,7 @@
 /**
  * A slide opened from a link (directSlideId) must not stay on screen under the
- * name of a patient whose case is opened afterwards (issue #40).
+ * name of a patient whose case is opened afterwards (issue #40), nor must any
+ * other slide when the one named cannot be opened (issue #44).
  * The real PathologyViewer; OpenSeadragon and the tile server are stand-ins.
  */
 
@@ -10,13 +11,15 @@ import { get } from 'svelte/store';
 
 vi.mock('openseadragon', () => import('./openseadragon-stand-in'));
 
-import { DZI, opened, settle } from './openseadragon-stand-in';
+import { DZI, opened, screen, settle } from './openseadragon-stand-in';
 import PathologyViewer from '../components/PathologyViewer.svelte';
 import { caseContext, currentSlideId, resetViewerState, slideMetadata } from '../stores';
 
 const slide = (id: string) => ({ slideId: id, filename: `${id}.svs`, partId: 'A', blockId: 'A1', stain: 'H&E' });
 const CASES: Record<string, unknown> = {
   'CASE-1': { caseId: 'CASE-1', patientName: 'Test One', slides: [slide('one'), slide('two')] },
+  'CASE-BAD': { caseId: 'CASE-BAD', patientName: 'Test Bad', slides: [slide('bad')] },
+  'CASE-MIXED': { caseId: 'CASE-MIXED', patientName: 'Test Mixed', slides: [slide('one'), slide('bad')] },
   'CASE-EMPTY': { caseId: 'CASE-EMPTY', patientName: 'Test Empty', slides: [] },
 };
 
@@ -52,6 +55,7 @@ beforeEach(() => {
     const url = decodeURIComponent(String(input));
     requested.push(url);
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/bad.svs')) return new Response('', { status: 404, statusText: 'Not Found' });
     if (url.includes('.dzi')) return new Response(DZI);
     if (url.includes('/metadata/')) {
       return json({ sizeX: 1000, sizeY: 1000, tileWidth: 256, tileHeight: 256, levels: 3, mm_x: 0.00025, frames: null });
@@ -118,5 +122,26 @@ describe('a slide opened from a link', () => {
     expect(get(caseContext)).toBeNull();
     expect(opened).toHaveLength(1);
     expect(document.querySelector('.pathology-viewer__viewer-wrapper')).not.toBeNull();
+  });
+});
+
+describe('a slide that cannot be opened', () => {
+  it('leaves no linked image under the name of the patient', async () => {
+    await openLink();
+    expect(screen.image).toContain('linked.svs');
+    await openCase('CASE-BAD');
+    expect(get(caseContext)?.patientName).toBe('Test Bad');
+    expect(document.querySelector('.viewer-error')?.textContent).toContain('Not Found');
+    expect(screen.image).toBeNull();
+  });
+
+  it('leaves no image of the slide shown before in the same case', async () => {
+    await openLink();
+    await openCase('CASE-MIXED');
+    expect(decodeURIComponent(screen.image!)).toContain('CASE-MIXED/one.svs');
+    document.querySelectorAll<HTMLElement>('.slide-item')[1].click();
+    await settle();
+    expect(document.querySelector('.viewer-error')?.textContent).toContain('Not Found');
+    expect(screen.image).toBeNull();
   });
 });
