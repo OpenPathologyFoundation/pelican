@@ -152,17 +152,18 @@
   let showSettings = $state(false);
   let currentCaseSource = $state<CaseSource>((() => initialCaseSource)());
 
-  /** Case that could not be loaded, for the message in place of the slides */
+  /** Case that could not be loaded, for the message in place of the slides or, with a case open, above them */
   let failedCaseId = $state<string | null>(null);
 
   /** Number of the latest load; an older one that finishes late is dropped */
   let latestLoad = 0;
 
   /** Case switch dialog state */
-  let showSwitchDialog = $state(false);
-  let pendingCaseId = $state<string | null>(null);
-  let pendingCasePatient = $state<string>('');
-  let pendingCaseSource = $state<CaseSource>('search');
+  /** The case the box asks about: set as a whole, so that number and name are of one case (issue #45) */
+  let pendingCase = $state<{ caseId: string; patientName: string; source: CaseSource } | null>(null);
+
+  /** Number of the latest pick or cancel; an answer for an older pick is dropped */
+  let latestPick = 0;
 
   /** Session state */
   let sessionInitialized = $state(false);
@@ -289,27 +290,30 @@
   }
 
   /** Handle case selection from search */
-  function handleCaseSelect(data: { caseId: string; source?: CaseSource }): void {
-    const newCaseId = data.caseId;
-    const source = data.source ?? 'search';
+  async function handleCaseSelect(data: { caseId: string; source?: CaseSource }): Promise<void> {
+    const { caseId, source = 'search' } = data;
+    const thisPick = ++latestPick;
+    pendingCase = null;
+    failedCaseId = null;
 
-    // If we have a current case, show confirmation dialog
-    if (currentCase && currentCase.caseId !== newCaseId) {
-      pendingCaseId = newCaseId;
-      pendingCaseSource = source;
-      // Fetch the patient name for the pending case
-      client.getCase(newCaseId).then((details) => {
-        pendingCasePatient = details.patientName;
-        showSwitchDialog = true;
-      });
-    } else {
-      loadCase(newCaseId, source);
+    if (!currentCase || currentCase.caseId === caseId) {
+      loadCase(caseId, source);
+      return;
+    }
+
+    // Another case is open: ask first, with the name of the patient
+    try {
+      const { patientName } = await client.getCase(caseId);
+      if (thisPick === latestPick) pendingCase = { caseId, patientName, source };
+    } catch (error) {
+      console.error('Failed to load case:', error);
+      if (thisPick === latestPick) failedCaseId = caseId;
     }
   }
 
   /** Confirm case switch (SYS-SES-005) */
   function confirmCaseSwitch(): void {
-    if (pendingCaseId) {
+    if (pendingCase) {
       // Track closing the current case (Tier 2 workflow telemetry)
       if (currentCase) {
         trackCaseClosed(currentCase.caseId);
@@ -327,20 +331,15 @@
 
       resetViewerState();
       selectedSlideId = null;
-      loadCase(pendingCaseId, pendingCaseSource);
+      loadCase(pendingCase.caseId, pendingCase.source);
     }
-    showSwitchDialog = false;
-    pendingCaseId = null;
-    pendingCasePatient = '';
-    pendingCaseSource = 'search';
+    pendingCase = null;
   }
 
-  /** Cancel case switch */
+  /** Cancel case switch; Escape comes here too while the box is still waiting for the name */
   function cancelCaseSwitch(): void {
-    showSwitchDialog = false;
-    pendingCaseId = null;
-    pendingCasePatient = '';
-    pendingCaseSource = 'search';
+    latestPick++;
+    pendingCase = null;
   }
 
   /** Select a slide */
@@ -636,6 +635,13 @@
           />
         </div>
 
+        {#if currentCase && failedCaseId}
+          <div class="case-notice" role="alert">
+            <span>Case {failedCaseId} could not be loaded. Case {currentCase.caseId} is still open.</span>
+            <button type="button" aria-label="Close" onclick={() => (failedCaseId = null)}>×</button>
+          </div>
+        {/if}
+
         {#if currentCase}
           <div class="pathology-viewer__case-info">
             <div class="case-info__header">
@@ -758,11 +764,11 @@
 
   <!-- Case Switch Confirmation Dialog -->
   <CaseSwitchDialog
-    open={showSwitchDialog}
+    open={pendingCase !== null}
     currentCaseId={currentCase?.caseId || ''}
     currentPatient={currentCase?.patientName || ''}
-    newCaseId={pendingCaseId || ''}
-    newPatient={pendingCasePatient}
+    newCaseId={pendingCase?.caseId ?? ''}
+    newPatient={pendingCase?.patientName ?? ''}
     onconfirm={confirmCaseSwitch}
     oncancel={cancelCaseSwitch}
   />
@@ -828,6 +834,26 @@
   .pathology-viewer__search {
     padding: 12px;
     border-bottom: 1px solid #333;
+  }
+
+  .case-notice {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 16px;
+    background: rgba(31, 41, 55, 0.95);
+    border-bottom: 1px solid #f59e0b;
+    color: #fde68a;
+    font-size: 0.85rem;
+  }
+
+  .case-notice button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 1rem;
+    cursor: pointer;
   }
 
   .pathology-viewer__case-info {
