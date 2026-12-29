@@ -19,6 +19,7 @@
   import {
     caseContext,
     currentSlideId,
+    slideMetadata,
     diagnosticMode,
     privacyMode,
     resetViewerState,
@@ -92,7 +93,7 @@
     initialCaseId?: string | null;
     /** Initial slide ID to load */
     initialSlideId?: string | null;
-    /** Direct slide file path — bypasses case loading, shows full UI with a raw image file */
+    /** Direct slide file path — shows full UI with a raw image file, until a case is opened */
     directSlideId?: string | null;
     /** Where to open the direct slide: "x,y,width,height" in full-resolution pixels (SRS SYS-LNK-001) */
     directRegion?: string | null;
@@ -226,6 +227,13 @@
       // Track case source for DX mode determination
       currentCaseSource = source;
       caseDetails.source = source;
+
+      // The linked slide leaves with the case's arrival: nothing of it may stay under the patient's name
+      if (linkedSlideId) {
+        currentSlideId.set(null);
+        slideMetadata.set(null);
+        regionNotice = null;
+      }
 
       currentCase = caseDetails;
       slides = caseDetails.slides;
@@ -487,10 +495,13 @@
     }
   });
 
+  /** The slide of a link, until a case is open: it does not belong to that patient (issue #40) */
+  let linkedSlideId = $derived(currentCase ? null : directSlideId);
+
   /** Computed: Get slide file path for viewer (format: caseId/filename) */
   let currentSlidePath = $derived.by(() => {
     // Direct slide mode: bypass case lookup, use raw file path
-    if (directSlideId) return directSlideId;
+    if (linkedSlideId) return linkedSlideId;
     if (!currentCase || !selectedSlideId) return null;
     const slide = slides.find((s) => s.slideId === selectedSlideId);
     if (!slide) return null;
@@ -498,7 +509,7 @@
   });
 
   /** The place a link asks for. It belongs to the direct slide and to no other. */
-  let initialRegion = $derived(directSlideId && directRegion !== null ? parseRegion(directRegion) : null);
+  let initialRegion = $derived(linkedSlideId && directRegion !== null ? parseRegion(directRegion) : null);
 
   /** Said when a link's place cannot be shown: the whole slide must not pass for it (SYS-LNK-002) */
   let regionNotice = $state<string | null>(
@@ -509,7 +520,7 @@
   );
 
   /** The slide whose focus map can be shown */
-  let focusMapSlideId = $derived(directSlideId ?? selectedSlideId);
+  let focusMapSlideId = $derived(linkedSlideId ?? selectedSlideId);
 
   /** Handle global keyboard shortcuts (SRS UN-WFL-002) */
   function handleGlobalShortcuts(event: KeyboardEvent): void {
