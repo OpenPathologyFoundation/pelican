@@ -1,6 +1,8 @@
 /**
  * The "Switch Case?" box in the real PathologyViewer: it must name one case, the
- * latest picked, whatever order the server answers in (issue #45).
+ * latest picked, whatever order the server answers in (issue #45). Once confirmed,
+ * the switch depends on no further answer, and until then the old case stays open
+ * for review (issue #49).
  * OpenSeadragon and the tile server are stand-ins; each test decides when a case is answered.
  */
 
@@ -12,7 +14,8 @@ vi.mock('openseadragon', () => import('./openseadragon-stand-in'));
 
 import { DZI, settle } from './openseadragon-stand-in';
 import PathologyViewer from '../components/PathologyViewer.svelte';
-import { caseContext, resetViewerState } from '../stores';
+import { currentCase as reviewedCase, reviewSession } from '@pathology/review-state';
+import { caseContext, currentSlideId, resetViewerState } from '../stores';
 
 const NAMES: Record<string, string> = { 'CASE-1': 'Test One', 'CASE-B': 'Test Bee', 'CASE-C': 'Test Cee' };
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
@@ -59,6 +62,18 @@ const escape = async () => {
   await settle();
 };
 
+/** What is open for review: case, slides, and the buttons in the Review tab to declare it */
+async function review() {
+  if (!document.querySelector('.tools-panel')) await click('[aria-label="Show tools panel"]');
+  [...document.querySelectorAll<HTMLElement>('.tab-btn')].find((tab) => tab.textContent!.trim() === 'Review')!.click();
+  await settle();
+  return {
+    case: get(reviewSession)?.currentCaseId,
+    slides: get(reviewedCase)?.slides.map((slide) => slide.status),
+    buttons: document.querySelectorAll('.review-btn').length,
+  };
+}
+
 beforeEach(async () => {
   waiting = [];
   resetViewerState();
@@ -95,7 +110,6 @@ describe('the box that confirms a case switch', () => {
     await answer('CASE-B');
     expect(box()).toEqual(['CASE-B', 'Test Bee']);
     await click('.dialog__btn--confirm');
-    await answer('CASE-B');
     expect(get(caseContext)).toMatchObject({ caseId: 'CASE-B', patientName: 'Test Bee' });
     expect(box()).toBeNull();
   });
@@ -111,7 +125,6 @@ describe('the box that confirms a case switch', () => {
       expect(box()).toEqual(id === 'CASE-B' && order[0] === 'CASE-B' ? null : ['CASE-C', 'Test Cee']);
     }
     await click('.dialog__btn--confirm');
-    await answer('CASE-C');
     expect(get(caseContext)).toMatchObject({ caseId: 'CASE-C', patientName: 'Test Cee' });
   });
 
@@ -167,12 +180,12 @@ describe('a case that cannot be loaded while another is open', () => {
     expect(box()).toEqual(['CASE-C', 'Test Cee']);
   });
 
-  it('gives a message when it fails after the switch was confirmed', async () => {
+  it('leaves the open case open for review', async () => {
     await pick('CASE-B');
-    await answer('CASE-B');
-    await click('.dialog__btn--confirm');
     await answer('CASE-B', false);
-    expect(message()).toContain('CASE-B could not be loaded');
+    expect(message()).toContain('CASE-1 is still open');
+    expect(await review()).toEqual({ case: 'CASE-1', slides: ['in-progress'], buttons: 3 });
+    expect(get(currentSlideId)).toBe('CASE-1/CASE-1.svs');
   });
 
   it('lets the message be closed', async () => {
@@ -180,5 +193,27 @@ describe('a case that cannot be loaded while another is open', () => {
     await answer('CASE-B', false);
     await click('.case-notice button');
     expect(message()).toBeNull();
+  });
+});
+
+describe('a confirmed switch', () => {
+  it('asks the server for nothing more, so it cannot fail halfway', async () => {
+    await pick('CASE-B');
+    await answer('CASE-B');
+    await click('.dialog__btn--confirm');
+    expect(waiting).toEqual([]);
+    expect(message()).toBeNull();
+    expect(get(currentSlideId)).toBe('CASE-B/CASE-B.svs');
+    expect(await review()).toEqual({ case: 'CASE-B', slides: ['in-progress'], buttons: 3 });
+  });
+
+  it('is not undone by a late answer for the old case', async () => {
+    await pick('CASE-1'); // opens the same case again: no box, one request
+    await pick('CASE-B');
+    await answer('CASE-B');
+    await click('.dialog__btn--confirm');
+    await answer('CASE-1');
+    expect(get(caseContext)?.caseId).toBe('CASE-B');
+    expect((await review()).case).toBe('CASE-B');
   });
 });
