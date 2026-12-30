@@ -231,8 +231,12 @@
 
       // The linked slide leaves with the case's arrival: nothing of it may stay under the patient's name
       if (linkedSlideId) {
-        currentSlideId.set(null);
-        slideMetadata.set(null);
+        // Unless it is the slide the case opens with: the Viewer keeps that one open and does not name it again
+        const first = caseDetails.slides[0];
+        if (!first || linkedSlideId !== slidePath(caseDetails.caseId, first)) {
+          currentSlideId.set(null);
+          slideMetadata.set(null);
+        }
         regionNotice = null;
       }
 
@@ -342,10 +346,13 @@
     pendingCase = null;
   }
 
-  /** Select a slide */
+  /**
+   * Select a slide. currentSlideId is left to the Viewer, which names the open
+   * slide by its path: a second name here would pass for another slide, and
+   * measurements, labels and bookmarks go with that name (issue #48).
+   */
   function selectSlide(slide: SlideInfo): void {
     selectedSlideId = slide.slideId;
-    currentSlideId.set(slide.slideId);
 
     // Track slide view (Tier 2 workflow telemetry)
     if (currentCase) {
@@ -497,14 +504,19 @@
   /** The slide of a link, until a case is open: it does not belong to that patient (issue #40) */
   let linkedSlideId = $derived(currentCase ? null : directSlideId);
 
-  /** Computed: Get slide file path for viewer (format: caseId/filename) */
+  /** The path of a slide, by which the Viewer opens and names it */
+  function slidePath(caseId: string, slide: SlideInfo): string {
+    return `${caseId}/${slide.filename}`;
+  }
+
+  /** Computed: path of the slide to show */
   let currentSlidePath = $derived.by(() => {
     // Direct slide mode: bypass case lookup, use raw file path
     if (linkedSlideId) return linkedSlideId;
     if (!currentCase || !selectedSlideId) return null;
     const slide = slides.find((s) => s.slideId === selectedSlideId);
     if (!slide) return null;
-    return `${currentCase.caseId}/${slide.filename}`;
+    return slidePath(currentCase.caseId, slide);
   });
 
   /** The place a link asks for. It belongs to the direct slide and to no other. */
@@ -662,6 +674,7 @@
           <SlideGallery
             caseId={currentCase.caseId}
             {slides}
+            {selectedSlideId}
             onslideselect={handleSlideSelect}
             onslideinfo={handleSlideInfo}
           />

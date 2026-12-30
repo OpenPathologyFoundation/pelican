@@ -41,7 +41,7 @@ export const viewerConfig: Writable<ViewerConfig> = writable({
 /** Current slide metadata store */
 export const slideMetadata: Writable<SlideMetadata | null> = writable(null);
 
-/** Current slide ID */
+/** Name of the open slide: the path or ID the Viewer was given. Only the Viewer sets it; others may clear it. */
 export const currentSlideId: Writable<string | null> = writable(null);
 
 /** Viewport state store */

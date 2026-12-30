@@ -7,7 +7,6 @@
    * Includes hover preview for label images and info button.
    */
 
-  import { currentSlideId } from '../stores';
   import { getApiClient } from '../api-client';
   import { authImage } from '../auth-image';
   import type { SlideInfo } from '../api-client';
@@ -18,13 +17,15 @@
     caseId: string;
     /** List of slides in the case */
     slides: SlideInfo[];
+    /** ID of the open slide, which is marked in the list */
+    selectedSlideId?: string | null;
     /** Callback when a slide is selected */
     onslideselect?: (data: { slide: SlideInfo }) => void;
     /** Callback when slide info is requested */
     onslideinfo?: (data: { slide: SlideInfo }) => void;
   }
 
-  let { caseId, slides, onslideselect, onslideinfo }: Props = $props();
+  let { caseId, slides, selectedSlideId = null, onslideselect, onslideinfo }: Props = $props();
 
   const client = getApiClient();
 
@@ -67,7 +68,6 @@
 
   /** Handle slide selection */
   function selectSlide(slide: SlideInfo): void {
-    currentSlideId.set(slide.slideId);
     onslideselect?.({ slide });
   }
 
@@ -136,7 +136,8 @@
             onmouseleave={handleMouseLeave}
           >
             <button
-              class={['slide-item', { selected: $currentSlideId === slide.slideId }]}
+              class={['slide-item', { selected: selectedSlideId === slide.slideId }]}
+              aria-current={selectedSlideId === slide.slideId ? 'true' : undefined}
               onclick={() => selectSlide(slide)}
             >
               <div class="slide-item__thumb">
