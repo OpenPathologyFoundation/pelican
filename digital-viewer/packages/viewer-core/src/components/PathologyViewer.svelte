@@ -13,7 +13,7 @@
    * - Right Panel: Reserved for annotations/tools (future)
    */
 
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { getApiClient, configureApiClient } from '../api-client';
   import type { CaseDetails, SlideInfo, SlideWithContext, CaseSource } from '../api-client';
   import {
@@ -159,8 +159,12 @@
   let latestLoad = 0;
 
   /** Case switch dialog state */
-  /** The case the box asks about: set as a whole, so that number and name are of one case (issue #45) */
-  let pendingCase = $state<{ caseId: string; patientName: string; source: CaseSource } | null>(null);
+  /**
+   * The case the box asks about: set as a whole, so that number and name are of
+   * one case (issue #45), and complete, so that it opens without another request
+   * that could fail (issue #49). Raw: hosts are handed the plain object.
+   */
+  let pendingCase = $state.raw<{ caseDetails: CaseDetails; source: CaseSource } | null>(null);
 
   /** Number of the latest pick or cancel; an answer for an older pick is dropped */
   let latestPick = 0;
@@ -224,72 +228,78 @@
     try {
       const caseDetails = await client.getCase(caseId);
       if (thisLoad !== latestLoad) return;
-
-      // Track case source for DX mode determination
-      currentCaseSource = source;
-      caseDetails.source = source;
-
-      // The linked slide leaves with the case's arrival: nothing of it may stay under the patient's name
-      if (linkedSlideId) {
-        // Unless it is the slide the case opens with: the Viewer keeps that one open and does not name it again
-        const first = caseDetails.slides[0];
-        if (!first || linkedSlideId !== slidePath(caseDetails.caseId, first)) {
-          currentSlideId.set(null);
-          slideMetadata.set(null);
-        }
-        regionNotice = null;
-      }
-
-      currentCase = caseDetails;
-      slides = caseDetails.slides;
-
-      // Update case context store for FDP components
-      const context: CaseContext = {
-        caseId: caseDetails.caseId,
-        patientName: caseDetails.patientName,
-        patientDob: caseDetails.patientDob,
-      };
-      caseContext.set(context);
-
-      // Determine and notify DX mode state (SRS SYS-DXM-001)
-      const dxEnabled = shouldEnableDiagnosticMode(source, caseDetails);
-      const reason = source === 'worklist'
-        ? 'Case loaded from clinical worklist'
-        : caseDetails.requiresDiagnosticMode
-          ? 'Case requires diagnostic mode'
-          : enableDiagnosticMode === true
-            ? 'Diagnostic mode explicitly enabled'
-            : 'Diagnostic mode not required';
-      ondxmodechange?.({ enabled: dxEnabled, reason });
-
-      // Track telemetry events (Tier 2 workflow)
-      trackCaseOpened(caseId, source);
-      trackDxModeChanged(caseId, dxEnabled, reason);
-
-      // Register with session service (SYS-SES-001)
-      if (sessionInitialized) {
-        registerCase(caseId, caseDetails.patientName, userId ?? undefined);
-      }
-
-      // Open case in review session (SYS-RVW-001)
-      if (reviewSessionStarted) {
-        const slideIds = caseDetails.slides.map((s) => s.slideId);
-        const priority = caseDetails.priority === 'stat' ? 'stat' :
-                        caseDetails.priority === 'rush' ? 'urgent' : 'routine';
-        openReviewCase(caseId, priority, slideIds);
-      }
-
-      oncasechange?.({ caseId, caseDetails });
-
-      // Auto-select first slide if none selected
-      if (slides.length > 0 && !selectedSlideId) {
-        selectSlide(slides[0]);
-      }
+      showCase(caseDetails, source);
     } catch (error) {
       console.error('Failed to load case:', error);
       if (thisLoad !== latestLoad) return;
       failedCaseId = caseId;
       oncaseerror?.({ caseId });
+    }
+  }
+
+  /** Put a case that has been fetched on screen and open it for review */
+  function showCase(caseDetails: CaseDetails, source: CaseSource): void {
+    const { caseId } = caseDetails;
+
+    // Track case source for DX mode determination
+    currentCaseSource = source;
+    caseDetails.source = source;
+
+    // The linked slide leaves with the case's arrival: nothing of it may stay under the patient's name
+    if (linkedSlideId) {
+      // Unless it is the slide the case opens with: the Viewer keeps that one open and does not name it again
+      const first = caseDetails.slides[0];
+      if (!first || linkedSlideId !== slidePath(caseDetails.caseId, first)) {
+        currentSlideId.set(null);
+        slideMetadata.set(null);
+      }
+      regionNotice = null;
+    }
+
+    currentCase = caseDetails;
+    slides = caseDetails.slides;
+
+    // Update case context store for FDP components
+    const context: CaseContext = {
+      caseId: caseDetails.caseId,
+      patientName: caseDetails.patientName,
+      patientDob: caseDetails.patientDob,
+    };
+    caseContext.set(context);
+
+    // Determine and notify DX mode state (SRS SYS-DXM-001)
+    const dxEnabled = shouldEnableDiagnosticMode(source, caseDetails);
+    const reason = source === 'worklist'
+      ? 'Case loaded from clinical worklist'
+      : caseDetails.requiresDiagnosticMode
+        ? 'Case requires diagnostic mode'
+        : enableDiagnosticMode === true
+          ? 'Diagnostic mode explicitly enabled'
+          : 'Diagnostic mode not required';
+    ondxmodechange?.({ enabled: dxEnabled, reason });
+
+    // Track telemetry events (Tier 2 workflow)
+    trackCaseOpened(caseId, source);
+    trackDxModeChanged(caseId, dxEnabled, reason);
+
+    // Register with session service (SYS-SES-001)
+    if (sessionInitialized) {
+      registerCase(caseId, caseDetails.patientName, userId ?? undefined);
+    }
+
+    // Open case in review session (SYS-RVW-001)
+    if (reviewSessionStarted) {
+      const slideIds = caseDetails.slides.map((s) => s.slideId);
+      const priority = caseDetails.priority === 'stat' ? 'stat' :
+                      caseDetails.priority === 'rush' ? 'urgent' : 'routine';
+      openReviewCase(caseId, priority, slideIds);
+    }
+
+    oncasechange?.({ caseId, caseDetails });
+
+    // Auto-select first slide if none selected
+    if (slides.length > 0 && !selectedSlideId) {
+      selectSlide(slides[0]);
     }
   }
 
@@ -307,37 +317,41 @@
 
     // Another case is open: ask first, with the name of the patient
     try {
-      const { patientName } = await client.getCase(caseId);
-      if (thisPick === latestPick) pendingCase = { caseId, patientName, source };
+      const caseDetails = await client.getCase(caseId);
+      if (thisPick === latestPick) pendingCase = { caseDetails, source };
     } catch (error) {
       console.error('Failed to load case:', error);
       if (thisPick === latestPick) failedCaseId = caseId;
     }
   }
 
-  /** Confirm case switch (SYS-SES-005) */
-  function confirmCaseSwitch(): void {
-    if (pendingCase) {
-      // Track closing the current case (Tier 2 workflow telemetry)
-      if (currentCase) {
-        trackCaseClosed(currentCase.caseId);
-
-        // Close case in review session (SYS-RVW-001)
-        if (reviewSessionStarted) {
-          closeReviewCase(currentCase.caseId);
-        }
-      }
-
-      // Deregister from session before switching
-      if (sessionInitialized) {
-        deregisterCase();
-      }
-
-      resetViewerState();
-      selectedSlideId = null;
-      loadCase(pendingCase.caseId, pendingCase.source);
-    }
+  /** Confirm case switch (SYS-SES-005). The new case is already here, so the old one is never closed for nothing. */
+  async function confirmCaseSwitch(): Promise<void> {
+    if (!pendingCase) return;
+    const { caseDetails, source } = pendingCase;
+    const thisLoad = ++latestLoad; // drops a load of the old case that is still on its way
     pendingCase = null;
+
+    // Track closing the current case (Tier 2 workflow telemetry)
+    if (currentCase) {
+      trackCaseClosed(currentCase.caseId);
+
+      // Close case in review session (SYS-RVW-001)
+      if (reviewSessionStarted) {
+        closeReviewCase(currentCase.caseId);
+      }
+    }
+
+    // Deregister from session before switching
+    if (sessionInitialized) {
+      deregisterCase();
+    }
+
+    // The old slide's viewer goes before the new case comes, so that nothing of it is carried over
+    resetViewerState();
+    selectedSlideId = null;
+    await tick();
+    if (thisLoad === latestLoad) showCase(caseDetails, source);
   }
 
   /** Cancel case switch; Escape comes here too while the box is still waiting for the name */
@@ -780,8 +794,8 @@
     open={pendingCase !== null}
     currentCaseId={currentCase?.caseId || ''}
     currentPatient={currentCase?.patientName || ''}
-    newCaseId={pendingCase?.caseId ?? ''}
-    newPatient={pendingCase?.patientName ?? ''}
+    newCaseId={pendingCase?.caseDetails.caseId ?? ''}
+    newPatient={pendingCase?.caseDetails.patientName ?? ''}
     onconfirm={confirmCaseSwitch}
     oncancel={cancelCaseSwitch}
   />
